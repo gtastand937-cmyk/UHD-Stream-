@@ -28,6 +28,8 @@ object MovieBoxClient {
     private const val UA_MB = "MovieBox/4.0.02 (Android 14; Pixel 6)"
 
     @Volatile private var appCtx: Context? = null
+    @Volatile var lastError: String? = null
+        private set
     fun init(context: Context) { appCtx = context.applicationContext }
 
     private val client = OkHttpClient.Builder()
@@ -50,9 +52,24 @@ object MovieBoxClient {
         val payload = JSONObject().apply {
             put("keyword", query); put("page", 1); put("pageSize", 20)
         }.toString()
-        val raw = signed("POST", "/wefeed-mobile-bff/subject-api/search", emptyMap(), payload) ?: return emptyList()
-        val data = JSONObject(raw).optJSONObject("data") ?: return emptyList()
-        val arr = data.optJSONArray("items") ?: data.optJSONArray("list") ?: data.optJSONArray("subjects") ?: return emptyList()
+        lastError = null
+        val raw = signed("POST", "/wefeed-mobile-bff/subject-api/search", emptyMap(), payload)
+        if (raw == null) {
+            if (lastError == null) lastError = "MovieBox search request failed; no HTTP response was received"
+            return emptyList()
+        }
+        val root = try { JSONObject(raw) } catch (e: Exception) {
+            lastError = "MovieBox search returned invalid JSON"
+            return emptyList()
+        }
+        val data = root.optJSONObject("data") ?: run {
+            lastError = root.optString("message").ifBlank { "MovieBox search response has no data" }
+            return emptyList()
+        }
+        val arr = data.optJSONArray("items") ?: data.optJSONArray("list") ?: data.optJSONArray("subjects") ?: run {
+            lastError = "MovieBox search response contained no recognised results list"
+            return emptyList()
+        }
         val out = ArrayList<Hit>()
         for (i in 0 until arr.length()) {
             val it = arr.optJSONObject(i) ?: continue
@@ -67,9 +84,11 @@ object MovieBoxClient {
 
     /** Languages / dubs offered for a subject (MovieBox lists each dub as a resourceDetector). */
     fun languages(subjectId: String): List<Lang> {
+        lastError = null
         val raw = signed("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId), "") ?: return emptyList()
-        val data = JSONObject(raw).optJSONObject("data") ?: return emptyList()
-        val det = data.optJSONArray("resourceDetectors") ?: return emptyList()
+        val root = try { JSONObject(raw) } catch (_: Exception) { lastError = "MovieBox details returned invalid JSON"; return emptyList() }
+        val data = root.optJSONObject("data") ?: run { lastError = root.optString("message").ifBlank { "MovieBox details contained no data" }; return emptyList() }
+        val det = data.optJSONArray("resourceDetectors") ?: run { lastError = "MovieBox details contained no language/resource list"; return emptyList() }
         val out = ArrayList<Lang>()
         for (i in 0 until det.length()) {
             val d = det.optJSONObject(i) ?: continue
@@ -85,10 +104,11 @@ object MovieBoxClient {
         params["subjectId"] = subjectId
         if (isTv) { params["se"] = season.coerceAtLeast(1).toString(); params["ep"] = episode.coerceAtLeast(1).toString() }
         if (!resourceId.isNullOrBlank()) params["resourceId"] = resourceId
+        lastError = null
         val raw = signed("GET", "/wefeed-mobile-bff/subject-api/play-info/v2", params, "")
-            ?: throw IllegalStateException("MovieBox returned no response")
-        val root = JSONObject(raw)
-        val data = root.optJSONObject("data") ?: throw IllegalStateException("MovieBox response has no data")
+            ?: throw IllegalStateException(lastError ?: "MovieBox playback request failed; check connection or upstream availability")
+        val root = try { JSONObject(raw) } catch (_: Exception) { throw IllegalStateException("MovieBox playback returned invalid JSON") }
+        val data = root.optJSONObject("data") ?: throw IllegalStateException(root.optString("message").ifBlank { "MovieBox playback response has no data object" })
         val arr = data.optJSONArray("streamList") ?: data.optJSONArray("streams") ?: JSONArray()
         val globalCookie = root.optString("signCookie").ifBlank { data.optString("signCookie") }
         val out = ArrayList<Stream>()
@@ -124,6 +144,12 @@ object MovieBoxClient {
             val u = s.optString("url"); if (u.isBlank()) continue
             val lan = s.optString("lan").ifBlank { s.optString("language", "und") }
             subs.add(Triple(u, lan, s.optString("lanName").ifBlank { s.optString("language", lan) }))
+        }
+        if (out.isEmpty()) {
+            val apiMessage = root.optString("message").ifBlank { data.optString("message") }
+            throw IllegalStateException(apiMessage.ifBlank {
+                "MovieBox returned no recognised playable streams (streamList/streams empty). The upstream response may have changed or this title/resource may be unavailable."
+            })
         }
         return Streams(out, subs)
     }
@@ -179,7 +205,11 @@ object MovieBoxClient {
                 prefs.edit().remove("visitor_token_$reg").apply()
                 if (!bootstrapGuestToken().isNullOrBlank()) return signed(method, endpoint, query, bodyString, true)
             }
-            if (!resp.isSuccessful) Log.w(TAG, "HTTP ${resp.code} for $endpoint")
+            if (!resp.isSuccessful) {
+                val detail = try { JSONObject(txt).optString("message") } catch (_: Exception) { "" }
+                lastError = "MovieBox HTTP ${resp.code} for ${endpoint.substringAfterLast('/')}${detail.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""}"
+                Log.w(TAG, lastError!!)
+            }
             return if (resp.isSuccessful) txt else null
         }
     }

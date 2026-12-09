@@ -1,14 +1,12 @@
-UHD Stream Kotlin build-error patch
+UHD Stream MovieBox diagnostics patch
 
-Changes made:
-1. Added app/src/main/java/com/moviebox/app/providers/TmdbOttService.kt.
-   This is a provider-package implementation of the fetchStarRating API used by
-   MxPlayerNetworkClient. It intentionally excludes AnyFilm Compose UI types,
-   drawable resources, and MovieSubject dependencies.
-2. Replaced the experimental ifBlank { continue } expression in
-   MxPlayerNetworkClient.kt with ordinary Kotlin control flow.
-3. Added .github/workflows/main.yml using JDK 17 and Gradle 8.9.
+Changes:
+- MovieBox search and detail parsing now record explicit failure reasons instead of silently returning an empty list.
+- MovieBox HTTP failures retain status code and upstream message for diagnostics.
+- MovieBox playback now reports missing/invalid response data and an empty/unrecognised stream list as explicit errors.
+- ProviderHub includes MovieBox providerError when a search returns no results, where available.
+- No provider authentication/signature bypass, protected-stream extraction, or access-control circumvention was added.
 
-The project has not been built in this environment. Run the GitHub Actions
-workflow and review any subsequent compiler errors before treating the APK as
-verified.
+This is a diagnostic/source reliability patch, not a confirmed fix for upstream MovieBox availability or API changes.
+Build verification: NOT RUN in this environment (Gradle executable is unavailable).
+Run the included GitHub Actions workflow to compile and report any remaining errors.

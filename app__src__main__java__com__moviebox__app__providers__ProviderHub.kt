@@ -93,7 +93,11 @@ object ProviderHub {
             }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
-        JSONObject().put("ok", true).put("items", out).toString()
+        val result = JSONObject().put("ok", true).put("items", out)
+        if (provider == MOVIEBOX && out.length() == 0) {
+            MovieBoxClient.lastError?.let { result.put("providerError", it) }
+        }
+        result.toString()
     }
 
     private fun filterSubject(name: String, got: String?, gotTv: Boolean, want: String, wantYear: String, isTv: Int) =
