@@ -393,7 +393,8 @@ object MxPlayerNetworkClient {
 
             for (i in 0 until secArr.length()) {
                 val sec = secArr.optJSONObject(i) ?: continue
-                val secName = sec.optString("name").ifBlank { continue }
+                val secName = sec.optString("name")
+                if (secName.isBlank()) continue
                 val itemsArr = sec.optJSONArray("items") ?: continue
                 val items = mutableListOf<MovieSubject>()
                 for (j in 0 until itemsArr.length()) {

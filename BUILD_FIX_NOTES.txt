@@ -1,0 +1,14 @@
+UHD Stream Kotlin build-error patch
+
+Changes made:
+1. Added app/src/main/java/com/moviebox/app/providers/TmdbOttService.kt.
+   This is a provider-package implementation of the fetchStarRating API used by
+   MxPlayerNetworkClient. It intentionally excludes AnyFilm Compose UI types,
+   drawable resources, and MovieSubject dependencies.
+2. Replaced the experimental ifBlank { continue } expression in
+   MxPlayerNetworkClient.kt with ordinary Kotlin control flow.
+3. Added .github/workflows/main.yml using JDK 17 and Gradle 8.9.
+
+The project has not been built in this environment. Run the GitHub Actions
+workflow and review any subsequent compiler errors before treating the APK as
+verified.
