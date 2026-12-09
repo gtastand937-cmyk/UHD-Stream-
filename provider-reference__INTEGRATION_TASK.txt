@@ -1,0 +1,17 @@
+TASK FOR THE CODING AI
+
+The repository root contains the UHD Stream Android project. The file
+provider-reference/anyfilm-provider-reference.zip contains a separate reference
+project. Inspect both, then selectively integrate the requested compatible
+provider implementations into UHD Stream.
+
+Do not copy the AnyFilm app wholesale. Preserve UHD Stream's existing UI,
+MainActivity, PlayerActivity, WebView bridge, player/download engines, catalogue
+integrations, and app features. Keep provider-specific code isolated. Do not
+remove shared infrastructure.
+
+Make changes directly in the repository. Build with:
+    gradle assembleDebug --no-daemon
+
+Return a complete modified project ZIP and the APK if the build succeeds.
+Do not paste source code in chat. Report actual build/test results and errors.
