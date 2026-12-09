@@ -3,9 +3,7 @@ name: Build UHD Stream APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 jobs:
   build:
@@ -13,6 +11,35 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Restore Android project folders from manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f FILE_PATH_MANIFEST.txt
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          manifest = Path("FILE_PATH_MANIFEST.txt")
+          restored = 0
+          for raw in manifest.read_text(encoding="utf-8").splitlines():
+              if not raw.strip():
+                  continue
+              parts = raw.split("\t", 1)
+              if len(parts) != 2:
+                  raise SystemExit(f"Invalid manifest line: {raw!r}")
+              source, destination = map(Path, parts)
+              if not source.is_file():
+                  raise SystemExit(f"Missing flattened file: {source}")
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              if source.resolve() != destination.resolve():
+                  destination.write_bytes(source.read_bytes())
+              restored += 1
+          print(f"Restored {restored} project files from FILE_PATH_MANIFEST.txt")
+          PYCODE
+          test -d app
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          echo "Android project structure restored successfully."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
