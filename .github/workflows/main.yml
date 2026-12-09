@@ -14,14 +14,50 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Show project folders
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Automatically Restore Project Folders
         run: |
-          echo "Current directory:"
-          pwd
-          echo "Repository files:"
-          ls -la
-          echo "Searching for Gradle settings:"
-          find . -maxdepth 5 \( -name settings.gradle -o -name settings.gradle.kts \)
+          python - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("FILE_PATH_MANIFEST.txt")
+
+          if not manifest.exists():
+              raise SystemExit("ERROR: FILE_PATH_MANIFEST.txt is missing")
+
+          restored = 0
+
+          for line in manifest.read_text(encoding="utf-8").splitlines():
+              if " -> " not in line:
+                  continue
+
+              flat_name, original_path = line.split(" -> ", 1)
+
+              source = Path(flat_name.strip())
+              destination = Path(original_path.strip())
+
+              if not source.is_file():
+                  raise SystemExit(f"Missing source file: {source}")
+
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              destination.write_bytes(source.read_bytes())
+
+              print(f"Restored: {destination}")
+              restored += 1
+
+          print(f"Successfully restored {restored} files.")
+          PY
+
+      - name: Verify Android project
+        run: |
+          test -d app
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          echo "Android project structure restored successfully."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -33,20 +69,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Debug APK
-        run: |
-          SETTINGS_FILE=$(find . -maxdepth 5 \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: Gradle settings file not found."
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
-          echo "Building from: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
-          gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: UHD-Stream-APK
-          path: '**/build/outputs/apk/debug/app-debug.apk'
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
