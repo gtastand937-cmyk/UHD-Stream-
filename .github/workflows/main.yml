@@ -28,15 +28,23 @@ jobs:
             exit 1
           fi
 
-          while IFS="$(printf '\t')" read -r flat_path original_path; do
+          while IFS=$'\t' read -r flat_path original_path; do
             [ -z "$flat_path" ] && continue
+            [ -z "$original_path" ] && continue
+
+            # Skip files already in their original location.
+            if [ "$flat_path" = "$original_path" ]; then
+              echo "Already in correct location: $original_path"
+              continue
+            fi
 
             if [ ! -f "$flat_path" ]; then
-              echo "ERROR: Missing file: $flat_path"
+              echo "ERROR: Missing flattened file: $flat_path"
               exit 1
             fi
 
             mkdir -p "$(dirname "$original_path")"
+
             cp "$flat_path" "$original_path"
 
           done < FILE_PATH_MANIFEST.txt
