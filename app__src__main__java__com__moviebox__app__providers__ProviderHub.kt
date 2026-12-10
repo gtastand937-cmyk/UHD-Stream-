@@ -33,18 +33,37 @@ object ProviderHub {
         ready = true
     }
 
-    private fun norm(s: String?): String =
-        (s ?: "").lowercase().replace(Regex("\\s*[\\[(].*?[\\])]\\s*"), " ").replace(Regex("[^a-z0-9]+"), "")
+    private fun norm(s: String?): String {
+        val plain = java.text.Normalizer.normalize(s ?: "", java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase()
+            .replace(Regex("\\([^)]*\\)|\\[[^\\]]*\\]|\\{[^\\}]*\\}"), " ")
+        return plain.replace(Regex("[^a-z0-9]+"), " ").trim().replace(Regex("\\s+"), " ")
+    }
 
     private fun titleMatches(want: String, got: String, alts: List<String> = emptyList()): Boolean {
         val w = norm(want)
-        if (w.isEmpty()) return false
-        return (listOf(got) + alts).any { c ->
-            val g = norm(c)
-            g.isNotEmpty() && (g == w || (w.length >= 6 && g.length >= 6 && (g.contains(w) || w.contains(g)) &&
-                kotlin.math.abs(g.length - w.length) <= 6))
+        if (w.isBlank()) return false
+        val wCompact = w.replace(" ", "")
+        val wTokens = w.split(" ").filter { it.length > 1 }.toSet()
+        return (listOf(got) + alts).any { candidate ->
+            val g = norm(candidate)
+            if (g.isBlank()) return@any false
+            val gCompact = g.replace(" ", "")
+            if (gCompact == wCompact) return@any true
+            if (wCompact.length >= 5 && gCompact.length >= 5 &&
+                (gCompact.contains(wCompact) || wCompact.contains(gCompact)) &&
+                kotlin.math.abs(gCompact.length - wCompact.length) <= maxOf(8, wCompact.length / 3)
+            ) return@any true
+            val gTokens = g.split(" ").filter { it.length > 1 }.toSet()
+            val overlap = wTokens.intersect(gTokens).size
+            val union = wTokens.union(gTokens).size
+            union > 0 && overlap >= 2 && overlap.toDouble() / union >= 0.72
         }
     }
+
+    private fun isMovieType(type: String): Boolean =
+        type.equals("movie", true) || type.equals("film", true) || type.equals("ova movie", true)
 
     private fun yearOk(want: String, got: String?): Boolean {
         val a = want.take(4).toIntOrNull() ?: return true
@@ -83,12 +102,13 @@ object ProviderHub {
             }
             ANIFAM -> {
                 AniFamClient.search(title).filter { a ->
-                    titleMatches(title, a.title, a.altTitles) && (isTv < 0 || (isTv == 1) == !a.type.equals("movie", true))
+                    titleMatches(title, a.title, a.altTitles) && yearOk(year, a.year) &&
+                        (isTv < 0 || (isTv == 1) != isMovieType(a.type))
                 }.take(2).forEach { a ->
                     val langs = ArrayList<JSONObject>()
                     if (a.hasSub || !a.hasDub) langs.add(lang("sub", "Japanese · English subs"))
                     if (a.hasDub) langs.add(lang("dub", "English dub"))
-                    out.put(cand(a.id.toString(), a.title, a.year, !a.type.equals("movie", true), a.poster, langs))
+                    out.put(cand(a.id.toString(), a.title, a.year, !isMovieType(a.type), a.poster, langs))
                 }
             }
             else -> throw IllegalArgumentException("unknown provider $provider")

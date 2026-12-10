@@ -116,7 +116,7 @@ object MovieBoxClient {
             if (rid.startsWith("dub_")) { sid = rid.removePrefix("dub_"); rid = null }
             else if (rid.startsWith("res_")) rid = rid.removePrefix("res_")
         }
-        if (isTv && season > 1 && resourceId.isNullOrBlank()) {
+        if (isTv && season > 1) {
             // later seasons can be separate subjects (as in AnyFilm)
             try {
                 val d = JSONObject(signed("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to sid), "") ?: "{}").optJSONObject("data")
@@ -138,13 +138,14 @@ object MovieBoxClient {
             ?: throw IllegalStateException(lastError ?: "MovieBox playback request failed; check connection or upstream availability")
         val root = try { JSONObject(raw) } catch (_: Exception) { throw IllegalStateException("MovieBox playback returned invalid JSON") }
         val data = root.optJSONObject("data") ?: throw IllegalStateException(root.optString("message").ifBlank { "MovieBox playback response has no data object" })
-        val arr = data.optJSONArray("streamList") ?: data.optJSONArray("streams") ?: JSONArray()
+        val arr = data.optJSONArray("streamList") ?: data.optJSONArray("streams")
+            ?: data.optJSONArray("list") ?: JSONArray()
         val globalCookie = root.optString("signCookie").ifBlank { data.optString("signCookie") }
         val out = ArrayList<Stream>()
         val seen = HashSet<String>()
         for (i in 0 until arr.length()) {
             val st = arr.optJSONObject(i) ?: continue
-            var url = st.optString("url")
+            var url = st.optString("url").ifBlank { st.optString("src") }
             val cookie = st.optString("signCookie").ifBlank { globalCookie }
             // some responses carry the real path inside the cookie's urlprefix
             if (cookie.contains("urlprefix=")) {
