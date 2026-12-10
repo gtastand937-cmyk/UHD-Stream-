@@ -18,92 +18,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
-
-      - name: Restore Android project folders from manifest
+      - name: Restore Android project folders
         shell: bash
         run: |
           set -euo pipefail
 
-          python3 <<'PYCODE'
-          from pathlib import Path
+          if [ ! -f FILE_PATH_MANIFEST.txt ]; then
+            echo "ERROR: FILE_PATH_MANIFEST.txt not found"
+            exit 1
+          fi
 
-          manifest = Path("FILE_PATH_MANIFEST.txt")
+          while IFS="$(printf '\t')" read -r flat_path original_path; do
+            [ -z "$flat_path" ] && continue
 
-          if not manifest.is_file():
-              raise SystemExit(
-                  "ERROR: FILE_PATH_MANIFEST.txt is missing from repository root."
-              )
+            if [ ! -f "$flat_path" ]; then
+              echo "ERROR: Missing file: $flat_path"
+              exit 1
+            fi
 
-          restored = 0
+            mkdir -p "$(dirname "$original_path")"
+            cp "$flat_path" "$original_path"
 
-          for line_number, raw in enumerate(
-              manifest.read_text(encoding="utf-8-sig").splitlines(), 1
-          ):
-              if not raw.strip():
-                  continue
+          done < FILE_PATH_MANIFEST.txt
 
-              parts = raw.split("\t", 1)
+          test -d app
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
 
-              if len(parts) != 2:
-                  raise SystemExit(
-                      f"ERROR: Invalid manifest line {line_number}. "
-                      "Expected flattened_filename<TAB>original/path"
-                  )
-
-              source_name, destination_name = parts
-
-              source = Path(source_name.strip())
-              destination = Path(destination_name.strip())
-
-              if not source.is_file():
-                  raise SystemExit(
-                      f"ERROR: Missing flattened file: {source}"
-                  )
-
-              if destination.is_absolute() or ".." in destination.parts:
-                  raise SystemExit(
-                      f"ERROR: Unsafe destination path: {destination}"
-                  )
-
-              destination.parent.mkdir(parents=True, exist_ok=True)
-              destination.write_bytes(source.read_bytes())
-
-              restored += 1
-
-          print(f"Successfully restored {restored} files.")
-
-          required_files = [
-              "settings.gradle.kts",
-              "app/build.gradle.kts",
-              "app/src/main/AndroidManifest.xml",
-          ]
-
-          for filename in required_files:
-              if not Path(filename).is_file():
-                  raise SystemExit(
-                      f"ERROR: Required file not found after restoration: {filename}"
-                  )
-
-          if not Path("app/src/main/java").is_dir():
-              raise SystemExit(
-                  "ERROR: Android source folder was not restored."
-              )
-
-          print("Android project structure restored successfully.")
-          PYCODE
-
-      - name: Show restored project structure
-        run: |
-          echo "Repository root:"
-          ls -la
-          echo "Android app folder:"
-          ls -la app
-          echo "Gradle files:"
-          find . -maxdepth 2 -name "*.gradle.kts" -print
+          echo "Android project structure restored successfully."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -120,28 +63,9 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload debug APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: UHD-Stream-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
-### Important before running
-
-Your GitHub repository root must contain:
-
-- `FILE_PATH_MANIFEST.txt`
-- All flattened files referenced by that manifest
-- `.github/workflows/main.yml`
-
-**Then:**
-1. Open `.github/workflows/main.yml` on GitHub.
-2. Select Edit.
-3. Delete all existing contents.
-4. Paste the complete code above.
-5. Commit the changes.
-6. Open **Actions** and run the workflow.
-
-This fixes the folder-restoration step if the manifest filenames and paths are correct. It does not yet guarantee that the Kotlin code or MX Player/AniFam streaming will compile or work.
-
