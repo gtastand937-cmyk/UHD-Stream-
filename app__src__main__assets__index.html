@@ -650,6 +650,20 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 }
 #setPanel .set-switch.on{background:var(--gold-grad)}
 #setPanel .set-switch.on::after{transform:translateX(20px);background:#17120a}
+#livePanel .cardbox{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#livePanel h2{color:var(--ac2)}
+#livePanel .set-field{padding:14px 16px}
+#livePanel label{display:block;font-size:12.5px;color:var(--tx);font-weight:700;margin:0 0 6px}
+#livePanel input,#livePanel select,#setPanel #addonUrl{width:100%;box-sizing:border-box;padding:11px 12px;margin:0 0 8px;border-radius:10px;background:#0a0907;color:var(--tx);border:1px solid var(--line);font-size:13px}
+#livePanel .set-save,#setPanel #addonAdd{padding:10px 16px;margin-right:8px;border-radius:999px;border:1px solid var(--line);background:#211c12;color:var(--ac2);font-weight:700;font-size:12.5px}
+#livePanel .set-hint{display:block;font-size:12px;color:var(--mu);margin-top:8px}
+#chMore[hidden]{display:none}
+#m3uTabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#chList{display:grid;gap:8px}
+.ch{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:12px;background:#14120d;border:1px solid var(--line);color:var(--tx);min-width:0}
+.ch img{width:44px;height:44px;object-fit:contain;flex:0 0 44px}
+.ch span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ch small{display:block;color:var(--mu);font-size:11.5px}
 #setPanel .set-field{padding:14px 16px;border-bottom:1px solid rgba(214,176,92,.12)}
 #setPanel .set-field:last-child{border-bottom:0}
 #setPanel label{display:block;font-size:12.5px;color:var(--tx);font-weight:700;margin:0 0 4px}
@@ -848,10 +862,50 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
   </div>
 
 
+  <div class="set-group">
+    <div class="set-title">Stream providers</div>
+    <div class="cardbox" id="provList"></div>
+  </div>
+
+  <div class="set-group">
+    <div class="set-title">Stremio add-ons</div>
+    <div class="cardbox">
+      <div id="addonList"></div>
+      <div class="set-field">
+        <label for="addonUrl">Add by manifest URL</label>
+        <span class="set-hint">Add only add-ons you trust and may use. Torrent streams are not played.</span>
+        <input id="addonUrl" type="url" placeholder="Paste the add-on's manifest link" autocomplete="off">
+        <button class="set-save" id="addonAdd">Add add-on</button>
+        <span class="set-hint" id="addonMsg" role="status"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="livePanel" class="page-panel" hidden>
+  <h2>Live TV</h2>
+  <div class="cardbox">
+    <div class="set-field">
+      <label for="m3uUrl">M3U playlist</label>
+      <input id="m3uUrl" type="url" placeholder="Paste your playlist link" autocomplete="off">
+      <button class="set-save" id="m3uAdd">Add playlist</button>
+      <button class="set-save" id="m3uFileBtn">Import file</button>
+      <input id="m3uFile" type="file" hidden>
+      <span class="set-hint" id="liveMsg" role="status"></span>
+    </div>
+  </div>
+  <div id="m3uTabs"></div>
+  <div id="liveFilters" hidden>
+    <input id="chQ" type="search" placeholder="Search channels…">
+    <select id="chGroup" aria-label="Channel category"></select>
+  </div>
+  <div id="chList"></div>
+  <button class="more" id="chMore" hidden>Show more</button>
 </section>
 
 <nav id="bnav" aria-label="Main navigation">
   <button class="nb on" data-nav="home"><i>🏠</i><span>Home</span></button>
+  <button class="nb" data-nav="live"><i>📺</i><span>Live TV</span></button>
   <button class="nb" data-nav="downloads"><i>⬇</i><span>Downloads</span></button>
   <button class="nb" data-nav="settings"><i>⚙</i><span>Settings</span></button>
 </nav>
@@ -915,6 +969,7 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
   </div>
 </div>
 
+<script src="sources.js" defer></script>
 <script>
 const NUVIO_BASE="https://catalog.nuvio.tv/%7B%22language%22%3A%22en-US%22%2C%22region%22%3A%22IN%22%7D";
 const NUVIO_MANIFEST=NUVIO_BASE+"/manifest.json";
@@ -1237,6 +1292,7 @@ async function load(){
         getFast(`${CINEMETA_BASE}/catalog/series/top/search=${encodeURIComponent(term)}.json`,5000).then(t=>(JSON.parse(t).metas||[]).map(m=>stremioCard(m,"cinemeta",CINEMETA_BASE,"series"))),
         getFast(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(term)}`,5000).then(t=>(JSON.parse(t)||[]).map(x=>tvmazeCard(x.show)).filter(Boolean)),
         getFast(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(term)}&limit=15&sfw=true`,5000).then(t=>(JSON.parse(t).data||[]).map(jikanCard)),
+        ...addonSearchJobs(term),
         ...nuvioSearch.map(c=>getFast(`${NUVIO_BASE}/catalog/${encodeURIComponent(c.type)}/${encodeURIComponent(c.id)}/search=${encodeURIComponent(term)}.json`,5000).then(t=>(JSON.parse(t).metas||[]).map(m=>stremioCard(m,"nuvio",NUVIO_BASE,c.type))))
       ];
       let cleared=false;
@@ -1367,7 +1423,7 @@ async function openDet(it){
   $("#dbody").innerHTML=`<h2>${esc(it.title)}</h2><p>Loading…</p>`;
   try{
     let m=null;
-    if(it.source==="nuvio"||it.source==="cinemeta"){
+    if(it.source==="nuvio"||it.source==="cinemeta"||it.source==="addon"){
       const baseUrl=it.baseUrl||(it.source==="cinemeta"?CINEMETA_BASE:NUVIO_BASE);
       const j=JSON.parse(await get(`${baseUrl}/meta/${encodeURIComponent(it.type)}/${encodeURIComponent(it.id)}.json`));
       m=j.meta||j;
@@ -1375,7 +1431,7 @@ async function openDet(it){
       const s=JSON.parse(await get(`https://api.tvmaze.com/shows/${encodeURIComponent(it.id)}?embed=episodes`));
       const eps=(s._embedded?.episodes||[]).map(ep=>({season:ep.season,episode:ep.number,title:ep.name||""}));
       m={
-        id:String(s.id),type:"series",name:s.name,poster:s.image?.original||it.image,background:s.image?.original||it.background,
+        id:String(s.id),imdb_id:s.externals?.imdb||"",type:"series",name:s.name,poster:s.image?.original||it.image,background:s.image?.original||it.background,
         genres:s.genres||it.genres,description:String(s.summary||it.description||"").replace(/<[^>]+>/g,""),
         releaseInfo:String(s.premiered||it.releaseInfo||"").slice(0,4),released:s.premiered||"",imdbRating:s.rating?.average?String(s.rating.average):it.imdbRating,
         country:s.network?.country?.name||"",videos:eps
@@ -1527,6 +1583,7 @@ function renderDet(it,m){
   D={id:m.id||it.id,type:m.type||it.type,title:cleanTitle,origTitle,altTitles,year,seasons,se:0,ep:0,vers:[],v:0,mature:!!(it._mature||needsAgeConfirm(m)),unreleased:unreleasedDate,trailer,unavailable:false};
   const meta=[year,m.country].filter(Boolean).join(" · ");
   const stars=(m.cast||[]).filter(Boolean).slice(0,6).join(", ");
+  addonContext(it,m);
   $("#dbody").innerHTML=`<h2>${esc(D.title)}</h2>${origTitle&&nrm(origTitle)!==nrm(D.title)?`<div style="color:var(--mu);font-size:13px;margin:-4px 0 6px">${esc(origTitle)}</div>`:""}
     ${m.imdbRating?`<span class="rt">★ ${esc(m.imdbRating)}</span> `:""}<span style="color:var(--mu);font-size:13px">${esc(meta)}</span>
     <div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>
@@ -1627,7 +1684,7 @@ let hls=null,dash=null,SRC=[],cap=0,PB=null,CUR=0;
 // Each provider is searched and resolved independently; one failing never affects the others.
 const PROVS=[{k:"castle",n:"Castle"},{k:"mxplayer",n:"MX Player"},{k:"moviebox",n:"MovieBox"},{k:"anifam",n:"AniFam"}];
 const PROV_ERR={};
-const provWhy=()=>{const e=Object.entries(PROV_ERR).filter(([,v])=>v).slice(-2);return e.length?" "+e.map(([k,v])=>k+": "+v).join(" · "):""};
+const provWhy=()=>{const e=Object.entries(PROV_ERR).filter(([,v])=>v).slice(-2);return e.length?" "+e.map(([k,v])=>provLabel(k)+": "+v).join(" · "):""};
 function provCall(method,...args){
   return new Promise((ok,no)=>{
     if(!(window.Android&&typeof Android[method]==="function"))return no(new Error("provider bridge unavailable (Android app only)"));
@@ -1640,7 +1697,7 @@ function provCall(method,...args){
 async function resolveProviderForTitle(title,year){
   const isTv=(typeof D!=="undefined"&&D)?(D.type==="series"?1:D.type==="movie"?0:-1):-1;
   const cache=(typeof D!=="undefined"&&D)?(D._provCache=D._provCache||{}):{};
-  const jobs=PROVS.map(async p=>{
+  const jobs=PROVS.filter(p=>!OFF.has(p.k)).map(async p=>{
     if(cache[p.k])return cache[p.k];
     try{
       const r=await provCall("provSearch",p.k,String(title||""),String(year||""),isTv);
@@ -1655,11 +1712,12 @@ async function resolveProviderForTitle(title,year){
       cache[p.k]=out;return out;
     }catch(e){PROV_ERR[p.k]=String(e&&e.message||e).slice(0,80);return []}
   });
-  const all=(await Promise.all(jobs)).flat();
+  const all=(await Promise.all(jobs)).flat().concat(addonVersions());
   return all.length?all:null;
 }
 async function requestPlay(v,withEpisode,se,ep,isDl){
   if(!v||!v.provider)return null;
+  if(v.provider.startsWith("stremio:"))return requestAddon(v,se,ep);
   try{
     const r=await provCall("provStreams",v.provider,String(v.subjectId||""),v.isTv?1:0,withEpisode?(se||1):1,withEpisode?(ep||1):1,String(v.resId||""));
     if(!r||!r.ok){PROV_ERR[v.provider]=(r&&r.error)||"no response";return null}
@@ -2626,6 +2684,9 @@ function switchNav(tab){
   $("#hdr").hidden=tab!=="home";
   document.querySelector("main").hidden=tab!=="home";
   $("#dlPanel").hidden=tab!=="downloads";
+  $("#livePanel").hidden=tab!=="live";
+  if(tab==="live")openLive();
+  if(tab==="settings")renderSources();
   $("#setPanel").hidden=tab!=="settings";
   clearInterval(DL_TIMER);DL_TIMER=null;
   if(tab==="downloads"){renderDownloads();DL_TIMER=setInterval(renderDownloads,700)}

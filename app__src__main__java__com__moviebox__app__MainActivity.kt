@@ -31,6 +31,13 @@ class MainActivity : AppCompatActivity() {
         if (dub >= 0) web.evaluateJavascript("window.__switchDub($dub," + (r.data?.getLongExtra("pos", 0L) ?: 0L) + ")", null)
     }
 
+    // <input type="file"> in the page (importing an M3U playlist) needs a native picker
+    private var fileCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
+    private val filePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        fileCallback?.onReceiveValue(if (uri == null) emptyArray() else arrayOf(uri))
+        fileCallback = null
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,7 +57,23 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
         web.webViewClient = WebViewClient()
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?,
+                callback: android.webkit.ValueCallback<Array<android.net.Uri>>?,
+                params: WebChromeClient.FileChooserParams?
+            ): Boolean {
+                fileCallback?.onReceiveValue(emptyArray())
+                fileCallback = callback
+                return try {
+                    filePicker.launch("*/*")
+                    true
+                } catch (_: Exception) {
+                    fileCallback = null
+                    false
+                }
+            }
+        }
         web.addJavascriptInterface(Bridge(), "Android")
         web.loadUrl("file:///android_asset/index.html")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -208,6 +231,30 @@ class MainActivity : AppCompatActivity() {
                 }
                 provReply(id, json)
             }
+        }
+
+        // ---- User-added sources: Stremio add-ons and M3U playlists ----
+        // ExternalSources never throws; failures come back as {"ok":false,"error":...}.
+        @JavascriptInterface
+        fun addonManifest(id: Int, url: String) {
+            thread { provReply(id, com.moviebox.app.providers.ExternalSources.addonManifest(url)) }
+        }
+
+        @JavascriptInterface
+        fun addonStreams(id: Int, manifestUrl: String, addonName: String, type: String, videoId: String, wantSubs: Boolean) {
+            thread {
+                provReply(id, com.moviebox.app.providers.ExternalSources.addonStreams(manifestUrl, addonName, type, videoId, wantSubs))
+            }
+        }
+
+        @JavascriptInterface
+        fun loadPlaylist(id: Int, url: String, text: String) {
+            thread { provReply(id, com.moviebox.app.providers.ExternalSources.playlist(url, text)) }
+        }
+
+        @JavascriptInterface
+        fun streamType(id: Int, url: String, headersJson: String) {
+            thread { provReply(id, com.moviebox.app.providers.ExternalSources.streamType(url, headersJson)) }
         }
 
         private fun provReply(id: Int, json: String) {

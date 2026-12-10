@@ -26,3 +26,7 @@ app_src_main_java_com_moviebox_app_PlayerActivity.kt	app_src_main_java_com_movie
 build.gradle.kts	build.gradle.kts
 gradle.properties	gradle.properties
 settings.gradle.kts	settings.gradle.kts
+app__src__main__assets__sources.js	app/src/main/assets/sources.js
+app__src__main__java__com__moviebox__app__providers__ExternalSources.kt	app/src/main/java/com/moviebox/app/providers/ExternalSources.kt
+app__src__main__java__com__moviebox__app__providers__PlaylistParser.kt	app/src/main/java/com/moviebox/app/providers/PlaylistParser.kt
+app__src__main__java__com__moviebox__app__providers__StremioAddons.kt	app/src/main/java/com/moviebox/app/providers/StremioAddons.kt

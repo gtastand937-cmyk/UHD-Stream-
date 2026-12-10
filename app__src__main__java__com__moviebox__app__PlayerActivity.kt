@@ -154,7 +154,7 @@ class PlayerActivity : AppCompatActivity() {
             .apply()
     }
 
-    private fun variantHeaders(v: Int): Map<String, String> = when (v) {
+    private fun variantHeaders(v: Int): Map<String, String> = if (base.isEmpty()) emptyMap() else when (v) {
         0 -> mapOf("Referer" to "$base/", "Origin" to base)
         1 -> mapOf("Referer" to "$base/")
         2 -> mapOf("Referer" to "https://www.febbox.com/", "Origin" to "https://www.febbox.com")
