@@ -31,18 +31,21 @@ object AppDohDns : Dns {
     }
 
     override fun lookup(hostname: String): List<InetAddress> {
-        try {
-            val r = Dns.SYSTEM.lookup(hostname)
-            if (r.isNotEmpty()) return r
-        } catch (_: UnknownHostException) {
-        }
+        // DoH first: many ISPs answer blocked hosts with a bogus IP instead of failing, so the system
+        // resolver alone never reaches the fallback. System addresses are appended as a last resort.
+        val out = LinkedHashSet<InetAddress>()
         for (d in resolvers) {
             try {
-                val r = d.lookup(hostname)
-                if (r.isNotEmpty()) return r
+                out.addAll(d.lookup(hostname))
+                if (out.isNotEmpty()) break
             } catch (_: Exception) {
             }
         }
-        throw UnknownHostException("Unable to resolve $hostname")
+        try {
+            out.addAll(Dns.SYSTEM.lookup(hostname))
+        } catch (_: UnknownHostException) {
+        }
+        if (out.isEmpty()) throw UnknownHostException("Unable to resolve $hostname")
+        return out.toList()
     }
 }

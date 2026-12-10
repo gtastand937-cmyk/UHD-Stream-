@@ -88,22 +88,51 @@ object MovieBoxClient {
         val raw = signed("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to subjectId), "") ?: return emptyList()
         val root = try { JSONObject(raw) } catch (_: Exception) { lastError = "MovieBox details returned invalid JSON"; return emptyList() }
         val data = root.optJSONObject("data") ?: run { lastError = root.optString("message").ifBlank { "MovieBox details contained no data" }; return emptyList() }
-        val det = data.optJSONArray("resourceDetectors") ?: run { lastError = "MovieBox details contained no language/resource list"; return emptyList() }
         val out = ArrayList<Lang>()
-        for (i in 0 until det.length()) {
+        // each dub is its own subject; AnyFilm exposes it as resourceId "dub_<subjectId>"
+        val dubs = data.optJSONArray("dubs")
+        if (dubs != null) for (i in 0 until dubs.length()) {
+            val d = dubs.optJSONObject(i) ?: continue
+            val sid = d.optString("subjectId")
+            if (sid.isBlank()) continue
+            out.add(Lang("dub_$sid", d.optString("lanName").ifBlank { "Custom Dub" }))
+        }
+        val det = data.optJSONArray("resourceDetectors")
+        if (det != null) for (i in 0 until det.length()) {
             val d = det.optJSONObject(i) ?: continue
             val rid = d.optString("resourceId")
             val nm = d.optString("name").ifBlank { d.optString("lanName") }
             if (rid.isNotBlank()) out.add(Lang(rid, nm.ifBlank { "Original" }))
         }
+        if (out.isEmpty()) lastError = "MovieBox details contained no language/resource list"
         return out
     }
 
     fun streams(subjectId: String, isTv: Boolean, season: Int, episode: Int, resourceId: String?): Streams {
         val params = LinkedHashMap<String, String>()
-        params["subjectId"] = subjectId
+        var sid = subjectId
+        var rid: String? = resourceId
+        if (rid != null) {
+            if (rid.startsWith("dub_")) { sid = rid.removePrefix("dub_"); rid = null }
+            else if (rid.startsWith("res_")) rid = rid.removePrefix("res_")
+        }
+        if (isTv && season > 1 && resourceId.isNullOrBlank()) {
+            // later seasons can be separate subjects (as in AnyFilm)
+            try {
+                val d = JSONObject(signed("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to sid), "") ?: "{}").optJSONObject("data")
+                val seasons = d?.optJSONArray("seasons")
+                if (seasons != null) for (i in 0 until seasons.length()) {
+                    val o = seasons.optJSONObject(i) ?: continue
+                    val n = o.optInt("se", o.optInt("season", o.optInt("seasonNumber", -1)))
+                    val ss = o.optString("subjectId")
+                    if (n == season && ss.isNotBlank() && ss != "0" && ss != sid) { sid = ss; break }
+                }
+            } catch (_: Exception) {}
+        }
+        params["subjectId"] = sid
+        params["host"] = "api6.aoneroom.com"
         if (isTv) { params["se"] = season.coerceAtLeast(1).toString(); params["ep"] = episode.coerceAtLeast(1).toString() }
-        if (!resourceId.isNullOrBlank()) params["resourceId"] = resourceId
+        if (!rid.isNullOrBlank()) params["resourceId"] = rid
         lastError = null
         val raw = signed("GET", "/wefeed-mobile-bff/subject-api/play-info/v2", params, "")
             ?: throw IllegalStateException(lastError ?: "MovieBox playback request failed; check connection or upstream availability")
@@ -165,7 +194,8 @@ object MovieBoxClient {
         }
         val ts = System.currentTimeMillis().toString()
         val clientToken = "$ts,${md5(ts.reversed())}"
-        val urlBuilder = "$BASE_URL$endpoint".toHttpUrl().newBuilder().addQueryParameter("host", "api.inmoviebox.com")
+        val urlBuilder = "$BASE_URL$endpoint".toHttpUrl().newBuilder()
+        if (!query.containsKey("host")) urlBuilder.addQueryParameter("host", "api.inmoviebox.com")
         query.forEach { (k, v) -> urlBuilder.addQueryParameter(k, v) }
         val httpUrl = urlBuilder.build()
 
