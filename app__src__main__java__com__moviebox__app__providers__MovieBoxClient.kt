@@ -116,7 +116,7 @@ object MovieBoxClient {
             if (rid.startsWith("dub_")) { sid = rid.removePrefix("dub_"); rid = null }
             else if (rid.startsWith("res_")) rid = rid.removePrefix("res_")
         }
-        if (isTv && season > 1) {
+        if (isTv && season > 1 && resourceId.isNullOrBlank()) {
             // later seasons can be separate subjects (as in AnyFilm)
             try {
                 val d = JSONObject(signed("GET", "/wefeed-mobile-bff/subject-api/get", mapOf("subjectId" to sid), "") ?: "{}").optJSONObject("data")
@@ -134,54 +134,84 @@ object MovieBoxClient {
         if (isTv) { params["se"] = season.coerceAtLeast(1).toString(); params["ep"] = episode.coerceAtLeast(1).toString() }
         if (!rid.isNullOrBlank()) params["resourceId"] = rid
         lastError = null
-        val raw = signed("GET", "/wefeed-mobile-bff/subject-api/play-info/v2", params, "")
-            ?: throw IllegalStateException(lastError ?: "MovieBox playback request failed; check connection or upstream availability")
-        val root = try { JSONObject(raw) } catch (_: Exception) { throw IllegalStateException("MovieBox playback returned invalid JSON") }
-        val data = root.optJSONObject("data") ?: throw IllegalStateException(root.optString("message").ifBlank { "MovieBox playback response has no data object" })
-        val arr = data.optJSONArray("streamList") ?: data.optJSONArray("streams")
-            ?: data.optJSONArray("list") ?: JSONArray()
+        val v2Params = LinkedHashMap(params)
+        val responses = ArrayList<String>()
+        signed("GET", "/wefeed-mobile-bff/subject-api/play-info/v2", v2Params, "")?.let(responses::add)
+        // The upstream still serves the legacy play-info endpoint for some catalogue regions.
+        // Try it only when v2 did not return a usable stream list; no synthetic URLs are created.
+        if (responses.isEmpty() || !hasStreamEntries(responses.last())) {
+            val legacyParams = LinkedHashMap(params)
+            legacyParams.remove("host")
+            signed("GET", "/wefeed-mobile-bff/subject-api/play-info", legacyParams, "")?.let(responses::add)
+        }
+        if (responses.isEmpty()) throw IllegalStateException(lastError ?: "MovieBox playback request failed; check connection or upstream availability")
+
+        var chosenRoot: JSONObject? = null
+        var chosenData: JSONObject? = null
+        var chosenArray: JSONArray? = null
+        for (raw in responses) {
+            val root = try { JSONObject(raw) } catch (_: Exception) { continue }
+            val data = root.optJSONObject("data") ?: continue
+            val arr = data.optJSONArray("streamList") ?: data.optJSONArray("streams") ?: data.optJSONArray("stream_list")
+            if (arr != null && arr.length() > 0) {
+                chosenRoot = root; chosenData = data; chosenArray = arr
+                if (arr.length() > 0) break
+            }
+        }
+        val root = chosenRoot ?: responses.lastOrNull()?.let { runCatching { JSONObject(it) }.getOrNull() }
+            ?: throw IllegalStateException("MovieBox playback returned invalid JSON")
+        val data = chosenData ?: root.optJSONObject("data")
+            ?: throw IllegalStateException(root.optString("message").ifBlank { "MovieBox playback response has no data object" })
+        val arr = chosenArray ?: JSONArray()
         val globalCookie = root.optString("signCookie").ifBlank { data.optString("signCookie") }
         val out = ArrayList<Stream>()
         val seen = HashSet<String>()
         for (i in 0 until arr.length()) {
             val st = arr.optJSONObject(i) ?: continue
-            var url = st.optString("url").ifBlank { st.optString("src") }
-            val cookie = st.optString("signCookie").ifBlank { globalCookie }
-            // some responses carry the real path inside the cookie's urlprefix
-            if (cookie.contains("urlprefix=")) {
-                try {
-                    val s = cookie.indexOf("urlprefix=") + "urlprefix=".length
-                    var e = cookie.indexOf(":", s)
-                    if (e == -1) e = cookie.indexOf(";", s)
-                    if (e == -1) e = cookie.length
-                    var b64 = cookie.substring(s, e)
-                    b64 += "=".repeat((4 - b64.length % 4) % 4)
-                    val path = String(Base64.decode(b64, Base64.DEFAULT), Charsets.UTF_8)
-                    url = if (path.endsWith("/")) "${path}index.m3u8" else "$path/index.m3u8"
-                } catch (_: Exception) {}
+            var url = st.optString("url").ifBlank { st.optString("playUrl") }.ifBlank { st.optString("src") }
+            val cookie = st.optString("signCookie").ifBlank { st.optString("cookie") }.ifBlank { globalCookie }
+            // Some responses return multiple mirrors for the same quality.
+            val mirrors = st.optJSONArray("urlList") ?: st.optJSONArray("urls")
+            val candidates = ArrayList<String>()
+            if (url.isNotBlank()) candidates.add(url)
+            if (mirrors != null) for (j in 0 until mirrors.length()) {
+                val m = mirrors.opt(j)
+                val u = if (m is JSONObject) m.optString("url") else m?.toString().orEmpty()
+                if (u.isNotBlank()) candidates.add(u)
             }
-            val dummy = url.contains("macdn.aoneroom.com") || url.contains("please_update") ||
-                url.contains("update_app") || url.contains("b164fbfb43")
-            if (url.isBlank() || dummy || !seen.add(url)) continue
-            val h = (st.optString("resolutions").ifBlank { st.optString("resolution") }.ifBlank { st.optString("quality") })
-                .split(",").mapNotNull { it.filter { c -> c.isDigit() }.toIntOrNull() }.maxOrNull() ?: 0
-            out.add(Stream(url, h, cookie, st.optString("size")))
+            for (candidate in candidates) {
+                val normalized = candidate.trim()
+                if (!normalized.startsWith("https://", true) && !normalized.startsWith("http://", true)) continue
+                val placeholder = normalized.contains("please_update", true) || normalized.contains("update_app", true)
+                if (placeholder || !seen.add(normalized)) continue
+                val h = (st.optString("resolutions").ifBlank { st.optString("resolution") }
+                    .ifBlank { st.optString("quality") }.ifBlank { st.optString("height") })
+                    .split(",").mapNotNull { it.filter { c -> c.isDigit() }.toIntOrNull() }.maxOrNull() ?: 0
+                out.add(Stream(normalized, h, cookie, st.optString("size")))
+            }
         }
         val subs = ArrayList<Triple<String, String, String>>()
         val sarr = data.optJSONArray("captions") ?: data.optJSONArray("subtitles") ?: data.optJSONArray("subTitleList")
         if (sarr != null) for (i in 0 until sarr.length()) {
-            val s = sarr.optJSONObject(i) ?: continue
-            val u = s.optString("url"); if (u.isBlank()) continue
-            val lan = s.optString("lan").ifBlank { s.optString("language", "und") }
-            subs.add(Triple(u, lan, s.optString("lanName").ifBlank { s.optString("language", lan) }))
+            val sub = sarr.optJSONObject(i) ?: continue
+            val u = sub.optString("url").ifBlank { sub.optString("subtitleUrl") }; if (u.isBlank()) continue
+            val lan = sub.optString("lan").ifBlank { sub.optString("language", "und") }
+            subs.add(Triple(u, lan, sub.optString("lanName").ifBlank { sub.optString("label").ifBlank { sub.optString("language", lan) } }))
         }
         if (out.isEmpty()) {
             val apiMessage = root.optString("message").ifBlank { data.optString("message") }
             throw IllegalStateException(apiMessage.ifBlank {
-                "MovieBox returned no recognised playable streams (streamList/streams empty). The upstream response may have changed or this title/resource may be unavailable."
+                "MovieBox returned no playable stream URLs from v2 or legacy play-info. The title, episode, or selected resource may be unavailable."
             })
         }
         return Streams(out, subs)
+    }
+
+    private fun hasStreamEntries(raw: String): Boolean {
+        return try {
+            val data = JSONObject(raw).optJSONObject("data")
+            (data?.optJSONArray("streamList") ?: data?.optJSONArray("streams") ?: data?.optJSONArray("stream_list"))?.length()?.let { it > 0 } == true
+        } catch (_: Exception) { false }
     }
 
     // ---------------- signing / transport (ported unchanged in behaviour from AnyFilm) ----------------

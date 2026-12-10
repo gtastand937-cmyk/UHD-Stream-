@@ -199,6 +199,29 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    /** Extract a media extension without being confused by signed URL query parameters. */
+    private fun mediaExtension(url: String): String {
+        val path = try { Uri.parse(url).path.orEmpty() } catch (_: Exception) { url.substringBefore('?') }
+        return path.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    }
+
+    /**
+     * Keep adaptive formats explicit; leave progressive containers to Media3's extractor sniffing.
+     * DefaultExtractorsFactory includes Matroska, MP4, WebM, Ogg, TS, PS, FLV, WAV, FLAC,
+     * ADTS, AC3/AC4 and AMR extractors. Codec decoding still depends on device decoders.
+     */
+    private fun normalizedStreamType(url: String, declaredType: String): String {
+        val declared = declaredType.trim().lowercase(Locale.ROOT).removePrefix(".")
+        val ext = mediaExtension(url)
+        val value = if (declared.isBlank() || declared == "unknown") ext else declared
+        return when (value) {
+            "m3u8", "hls", "application/vnd.apple.mpegurl" -> "m3u8"
+            "mpd", "dash", "application/dash+xml" -> "mpd"
+            "ism", "isml", "smoothstreaming", "application/vnd.ms-sstr+xml" -> "ism"
+            else -> value.ifBlank { ext.ifBlank { "auto" } }
+        }
+    }
+
     private fun parseSources(sa: JSONArray): List<Triple<String, String, Int>> = (0 until sa.length()).map {
         val o = sa.getJSONObject(it)
         val u = o.getString("url")
@@ -209,7 +232,7 @@ class PlayerActivity : AppCompatActivity() {
             hj.keys().forEach { k -> hm[k] = hj.optString(k) }
             urlHeaders[u] = hm
         }
-        Triple(u, o.optString("type", "mp4"), o.optInt("q", 0))
+        Triple(u, normalizedStreamType(u, o.optString("type", o.optString("ext", ""))), o.optInt("q", 0))
     }
 
     private fun parseSubs(ua: JSONArray?): List<Triple<String, String, String>> =
@@ -999,7 +1022,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun qualityLabel(s: Triple<String, String, Int>): String {
         val info = srcInfo[s.first]
-        val ext = (info?.optString("ext").orEmpty().ifEmpty { s.second }).uppercase()
+        val ext = (info?.optString("ext").orEmpty().ifEmpty { mediaExtension(s.first).ifEmpty { s.second } }).uppercase()
         val head = listOf(
             if (s.third > 0) "${s.third}p" else "",
             ext,
@@ -1342,7 +1365,10 @@ class PlayerActivity : AppCompatActivity() {
         })
 
         val b = MediaItem.Builder().setUri(url)
-        when (type) {
+        // Force MIME only for adaptive manifests. For MKV/MP4/WebM/TS/etc. allow the
+        // progressive extractors to sniff the actual container, including signed URLs
+        // whose path has no extension or whose provider labels the format imprecisely.
+        when (normalizedStreamType(url, type)) {
             "m3u8" -> b.setMimeType(MimeTypes.APPLICATION_M3U8)
             "mpd" -> b.setMimeType(MimeTypes.APPLICATION_MPD)
             "ism" -> b.setMimeType(MimeTypes.APPLICATION_SS)
