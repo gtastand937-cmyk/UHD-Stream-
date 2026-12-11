@@ -1,0 +1,14 @@
+UHD Stream - MovieBox stream compatibility patch
+
+Changes:
+- MovieBoxClient.Stream now carries an optional format hint.
+- MovieBox response parsing reads format/type/mimeType/mime_type/streamType fields.
+- URL extensions are used to identify HLS, DASH, Smooth Streaming, and common progressive formats.
+- ProviderHub passes the format hint through to the player source JSON.
+- Unknown extensionless streams are no longer silently labelled MP4; they are marked AUTO.
+
+Important:
+- This patch does not add a new MovieBox authentication/signing bypass or defeat VIP/DRM/access controls.
+- AnyFilm's MovieBoxApi.kt and LocalMovieBoxServer.kt contain app-specific networking, request-signing, and local proxy behavior; they are not drop-in modules for UHD Stream.
+- Actual playback still depends on MovieBox returning a playable stream to an authorized account/session.
+- Android compilation and device playback have not been verified in this environment.

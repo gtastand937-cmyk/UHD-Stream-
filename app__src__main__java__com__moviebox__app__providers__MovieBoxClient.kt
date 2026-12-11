@@ -40,7 +40,7 @@ object MovieBoxClient {
 
     class Hit(val id: String, val name: String, val poster: String, val isTv: Boolean, val year: String)
     class Lang(val resourceId: String, val name: String)
-    class Stream(val url: String, val height: Int, val cookie: String, val size: String)
+    class Stream(val url: String, val height: Int, val cookie: String, val size: String, val format: String = "")
     class Streams(val streams: List<Stream>, val subs: List<Triple<String, String, String>>)
 
     private fun ctx(): Context = appCtx ?: throw IllegalStateException("MovieBoxClient not initialised")
@@ -187,7 +187,24 @@ object MovieBoxClient {
                 val h = (st.optString("resolutions").ifBlank { st.optString("resolution") }
                     .ifBlank { st.optString("quality") }.ifBlank { st.optString("height") })
                     .split(",").mapNotNull { it.filter { c -> c.isDigit() }.toIntOrNull() }.maxOrNull() ?: 0
-                out.add(Stream(normalized, h, cookie, st.optString("size")))
+                val declaredFormat = st.optString("format")
+                    .ifBlank { st.optString("type") }
+                    .ifBlank { st.optString("mimeType") }
+                    .ifBlank { st.optString("mime_type") }
+                    .ifBlank { st.optString("streamType") }
+                val path = normalized.substringBefore("?").lowercase()
+                val inferredFormat = when {
+                    path.endsWith(".m3u8") -> "HLS"
+                    path.endsWith(".mpd") -> "DASH"
+                    path.endsWith(".ism") || path.contains(".ism/") -> "SS"
+                    path.endsWith(".mp4") || path.endsWith(".mkv") || path.endsWith(".webm") -> "MP4"
+                    declaredFormat.contains("mpegurl", true) -> "HLS"
+                    declaredFormat.contains("dash", true) -> "DASH"
+                    declaredFormat.contains("smooth", true) -> "SS"
+                    declaredFormat.contains("mp4", true) -> "MP4"
+                    else -> declaredFormat.uppercase()
+                }
+                out.add(Stream(normalized, h, cookie, st.optString("size"), inferredFormat))
             }
         }
         val subs = ArrayList<Triple<String, String, String>>()
