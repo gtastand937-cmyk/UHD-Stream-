@@ -1,0 +1,2574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0b10">
+<title>UHD Stream</title>
+<style>
+:root{--bg:#0b0b10;--card:#16161f;--line:#262633;--tx:#f2f2f7;--mu:#9a9aae;--ac:#8b5cf6;--ac2:#a78bfa}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Roboto,sans-serif}
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:rgba(11,11,16,.92);backdrop-filter:blur(12px);padding:12px 14px 0;border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:10px}
+h1{font-size:20px;margin:0;flex:1;letter-spacing:.3px}
+h1 b{color:var(--ac2)}
+.ib{background:var(--card);border:1px solid var(--line);color:var(--tx);width:38px;height:38px;border-radius:12px;font-size:17px}
+.tabs{display:flex;gap:8px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+.tab{padding:9px 16px;border:0;background:none;color:var(--mu);font-size:15px;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+.tab.on{color:var(--tx);border-color:var(--ac)}
+#q{width:100%;margin-top:10px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:15px;outline:0}
+#q:focus{border-color:var(--ac)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;padding:14px}
+.c{background:var(--card);border-radius:12px;overflow:hidden;cursor:pointer;border:1px solid var(--line);animation:in .3s both}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.c:active{transform:scale(.97)}
+.p{aspect-ratio:2/3;background:#1d1d29 center/cover no-repeat;position:relative}
+.p span{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.7);color:#fbbf24;font-size:11px;font-weight:700;padding:2px 6px;border-radius:8px}
+.t{padding:8px;font-size:12.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sk{aspect-ratio:2/3.5;border-radius:12px;background:linear-gradient(100deg,#16161f 30%,#20202c 50%,#16161f 70%) 0 0/200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.msg{padding:40px 20px;text-align:center;color:var(--mu);grid-column:1/-1}
+.msg button,.more{margin-top:12px;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:11px 22px;font-size:14px;font-weight:600}
+.more{display:block;margin:4px auto 24px}
+#det{position:fixed;inset:0;z-index:10;background:var(--bg);overflow:auto;transform:translateY(100%);transition:transform .28s;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#det.open{transform:none}
+.hero{height:300px;background:#1d1d29 center/cover;position:relative}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,var(--bg))}
+.back{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px;z-index:11;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);border:0;color:#fff;width:40px;height:40px;border-radius:50%;font-size:18px;display:none}
+#det.open~.back{display:block}
+.body{padding:0 16px 30px;margin-top:-30px;position:relative;z-index:1}
+.body h2{margin:0 0 8px;font-size:24px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.tag{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--card);border:1px solid var(--line);color:var(--ac2)}
+.rt{color:#fbbf24;font-weight:700}
+.body p{color:#c9c9d6;line-height:1.55;font-size:14.5px}
+.body h3{font-size:15px;margin:20px 0 8px;color:var(--mu);text-transform:uppercase;letter-spacing:1px}
+.ep{display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:12.5px}.sn{display:inline-block;margin:0 6px 8px 0;padding:6px 12px;border-radius:20px;border:1px solid var(--line);background:none;color:var(--mu);font-size:13px}.sn.on{background:var(--ac);color:#fff;border-color:var(--ac)}.dub{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--tx);padding:13px 14px;border-radius:12px;margin-bottom:8px;font-size:14.5px}
+#pl{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#pl.open{display:flex}
+.pbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0b0b10}
+.pbar b{flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbar button{background:var(--card);border:1px solid var(--line);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px}
+#vid{width:100%;max-height:56vh;background:#000;flex:none}
+#pi{padding:12px;overflow:auto;flex:1;background:var(--bg)}
+#pst{color:var(--mu);font-size:13px;margin-bottom:10px}
+#sub{background:var(--card);color:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:13px;margin:0 0 10px;max-width:100%}
+.play{display:block;width:100%;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:700;margin:14px 0 4px}
+button.ep{color:var(--tx);cursor:pointer}
+#set{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:20px}
+#set.open{display:flex}
+#set div{background:var(--card);border-radius:16px;padding:18px;width:100%;max-width:420px}
+#set label{display:block;font-size:12px;color:var(--mu);margin:10px 0 4px}
+#set input{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font-size:13px}
+
+/* ── Obsidian & champagne-gold premium refresh ── */
+:root{
+  color-scheme:dark;
+  --bg:#090909;
+  --card:#15130f;
+  --line:rgba(214,176,92,.20);
+  --tx:#f7f2e8;
+  --mu:#aaa18f;
+  --ac:#c6a15b;
+  --ac2:#f0d69a;
+  --gold-deep:#8d6b31;
+  --surface:linear-gradient(145deg,rgba(34,29,20,.98),rgba(17,16,13,.98));
+  --gold-grad:linear-gradient(135deg,#f4dfa9 0%,#c49a4c 48%,#8f682b 100%);
+}
+html,body{background:var(--bg);color:var(--tx);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{
+  background:
+    radial-gradient(ellipse at 50% -18%,rgba(198,161,91,.13),transparent 48%),
+    var(--bg);
+}
+header{
+  padding:16px 16px 0;
+  background:rgba(9,9,9,.88);
+  border-bottom:1px solid var(--line);
+  box-shadow:0 12px 34px rgba(0,0,0,.28);
+  backdrop-filter:blur(22px) saturate(150%);
+}
+.row{gap:12px}
+h1{font-size:22px;font-weight:800;letter-spacing:.2px}
+h1 b{
+  color:transparent;
+  background:var(--gold-grad);
+  background-clip:text;
+  -webkit-background-clip:text;
+}
+.ib{
+  width:42px;height:42px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--line);
+  color:var(--ac2);box-shadow:inset 0 1px rgba(255,255,255,.05);
+  transition:transform .2s,border-color .2s,background .2s;
+}
+.ib:active{transform:scale(.94)}
+.tabs{gap:7px;margin-top:14px}
+.tab{
+  padding:10px 17px 12px;
+  color:#938a78;font-size:13px;font-weight:700;letter-spacing:.35px;
+  border-bottom:2px solid transparent;transition:color .2s,border-color .2s;
+}
+.tab.on{color:var(--ac2);border-color:var(--ac)}
+#q{
+  margin:12px 0 14px;padding:13px 16px 13px 42px;
+  border-radius:15px;border:1px solid var(--line);
+  background:rgba(26,23,18,.88);color:var(--tx);
+  font-size:14px;box-shadow:inset 0 1px 4px rgba(0,0,0,.28);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23c6a15b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:15px center;
+}
+#q::placeholder{color:#817866}
+#q:focus{border-color:var(--ac);box-shadow:0 0 0 3px rgba(198,161,91,.12)}
+#grid{
+  grid-template-columns:repeat(auto-fill,minmax(138px,1fr));
+  gap:15px;padding:18px 16px 24px;
+  max-width:1500px;margin:0 auto;
+}
+.c{
+  position:relative;background:var(--surface);border:1px solid rgba(214,176,92,.14);
+  border-radius:16px;overflow:hidden;
+  box-shadow:0 8px 22px rgba(0,0,0,.23);
+  transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease;
+}
+.c:hover{transform:translateY(-4px);border-color:rgba(226,190,113,.55);box-shadow:0 14px 30px rgba(0,0,0,.38),0 0 0 1px rgba(198,161,91,.08)}
+.c:active{transform:scale(.975)}
+.p{
+  aspect-ratio:2/3;
+  background-color:#211d15;
+  position:relative;
+  isolation:isolate;
+}
+.p::after{
+  content:"";position:absolute;inset:45% 0 0;z-index:0;
+  background:linear-gradient(transparent,rgba(0,0,0,.24));
+  pointer-events:none;
+}
+.p span{
+  background:rgba(9,9,9,.86);color:var(--ac2);
+  border:1px solid rgba(214,176,92,.38);border-radius:9px;
+  padding:4px 7px;font-size:10px;letter-spacing:.3px;
+}
+.t{
+  padding:10px 10px 12px;font-size:12.5px;line-height:1.4;
+  color:#eee6d7;font-weight:650;min-height:52px;
+}
+.sk{
+  border-radius:15px;
+  background:linear-gradient(100deg,#171510 25%,#292319 50%,#171510 75%) 0 0/200% 100%;
+}
+.msg{color:var(--mu);padding:48px 20px}
+.msg button,.more,.play{
+  background:var(--gold-grad);color:#17120a;border:0;border-radius:13px;
+  padding:12px 22px;font-size:13px;font-weight:800;letter-spacing:.25px;
+  box-shadow:0 6px 18px rgba(157,117,47,.22);
+  transition:transform .2s,filter .2s;
+}
+.msg button:active,.more:active,.play:active{transform:scale(.98);filter:brightness(1.08)}
+.more{margin:6px auto 28px}
+#det{
+  background:
+    radial-gradient(ellipse at 50% 0,rgba(198,161,91,.10),transparent 42%),
+    var(--bg);
+}
+.hero{height: min(54vh,440px);min-height:280px;background-color:#211d15}
+.hero::after{background:linear-gradient(180deg,rgba(9,9,9,.02) 20%,rgba(9,9,9,.28) 55%,var(--bg) 100%)}
+.back{
+  top:calc(env(safe-area-inset-top) + 12px);left:14px;
+  width:42px;height:42px;background:rgba(12,11,9,.72);
+  border:1px solid rgba(240,214,154,.28);color:var(--ac2);
+  backdrop-filter:blur(14px);box-shadow:0 5px 18px rgba(0,0,0,.3);
+}
+.body{max-width:900px;margin:-36px auto 0;padding:0 20px 40px}
+.body h2{font-size:clamp(25px,5vw,34px);line-height:1.15;letter-spacing:-.5px;color:#fff8e9}
+.tags{gap:8px;margin:14px 0}
+.tag{
+  font-size:11px;padding:6px 11px;border-radius:30px;
+  background:rgba(198,161,91,.09);border:1px solid rgba(198,161,91,.25);
+  color:var(--ac2);font-weight:650;
+}
+.rt{color:#e7c77f;font-weight:800}
+.body p{color:#c8beaa;line-height:1.7;font-size:14.5px}
+.body h3{
+  font-size:11px;margin:24px 0 11px;color:var(--ac2);
+  text-transform:uppercase;letter-spacing:1.7px;
+}
+.ep,.sn,.dub{
+  border:1px solid var(--line);background:rgba(25,22,17,.92);
+  color:#e9dfca;border-radius:11px;transition:background .18s,border-color .18s;
+}
+.ep{padding:9px 12px;font-size:12px}
+.sn{padding:8px 13px;font-size:12px}
+.sn.on,.ep.on,.ep:active{background:var(--gold-grad);color:#17120a;border-color:transparent;font-weight:800}
+.dub{padding:14px 15px;border-radius:13px}
+#pl{background:#050505}
+.pbar{padding:12px 14px;background:#100e0a;border-bottom:1px solid var(--line)}
+.pbar b{color:#f4ead5;font-size:13px}
+.pbar button{
+  background:#211c12;border:1px solid var(--line);color:var(--ac2);
+  border-radius:11px;padding:9px 13px;
+}
+#vid{max-height:58vh}
+#pi{background:linear-gradient(180deg,#100e0a,var(--bg));padding:16px}
+#pst{color:var(--ac2);font-size:12px}
+#sub{
+  background:#1b1812;color:#eee2c8;border:1px solid var(--line);
+  border-radius:11px;padding:10px;
+}
+#srcs .sn{margin:0 6px 8px 0}
+#set{backdrop-filter:blur(10px);background:rgba(0,0,0,.76)}
+#set div{
+  background:linear-gradient(145deg,#211c12,#11100d);
+  border:1px solid rgba(214,176,92,.28);border-radius:20px;
+  padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.55);
+}
+#set b{font-size:18px;color:var(--ac2)}
+#set label{color:#c0b394;font-weight:650;letter-spacing:.2px}
+#set input{
+  background:#0c0b09;border:1px solid var(--line);border-radius:11px;
+  padding:12px;color:#f5ead2;outline:0;
+}
+#set input:focus{border-color:var(--ac)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{
+  outline:2px solid var(--ac2);outline-offset:3px;
+}
+@media(min-width:760px){
+  header{padding-left:max(24px,calc((100vw - 1440px)/2));padding-right:max(24px,calc((100vw - 1440px)/2))}
+  #grid{grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:20px;padding:24px}
+  .t{font-size:13px;padding:12px}
+  .hero{height:430px}
+}
+@media(max-width:380px){
+  #grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:13px}
+  .c{border-radius:13px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
+
+
+/* ── Cinematic home, editorial shelves & poster treatment ── */
+main{max-width:1600px;margin:0 auto}
+.spotlight{
+  position:relative;isolation:isolate;overflow:hidden;
+  width:calc(100% - 40px);aspect-ratio:16/9;min-height:0;height:auto;
+  margin:22px auto 34px;border:1px solid rgba(222,190,120,.30);
+  border-radius:24px;background:#17130d center center/cover no-repeat;
+  box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 35px rgba(198,161,91,.08);
+}
+.spotlight::before{
+  content:"";position:absolute;inset:0;z-index:0;
+  background:
+    linear-gradient(0deg,rgba(5,5,5,.94) 0%,rgba(5,5,5,.68) 22%,rgba(5,5,5,.08) 66%,rgba(5,5,5,.12) 100%),
+    linear-gradient(90deg,rgba(5,5,5,.30),transparent 70%);
+}
+.spotlight-shade{position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 90px rgba(0,0,0,.20)}
+.spotlight-copy{
+  position:absolute;left:clamp(20px,4vw,54px);right:24px;
+  bottom:clamp(18px,4vw,46px);max-width:650px;z-index:2;
+}
+#grid:empty{display:none}
+#grid:not(:empty){padding-top:8px}
+@media(min-width:760px){
+  .spotlight{width:calc(100% - 48px);margin:26px auto 38px;border-radius:26px}
+  .shelf-head{padding-left:25px;padding-right:25px}
+  .shelf-track{padding-left:25px;padding-right:25px;gap:17px}
+  .shelf-card{flex-basis:185px}
+}
+@media(max-width:480px){
+  .spotlight{width:calc(100% - 24px);aspect-ratio:16/9;min-height:0;margin:14px auto 25px;border-radius:17px;background-position:center}
+  .spotlight::before{background:linear-gradient(0deg,rgba(5,5,5,.96) 0%,rgba(5,5,5,.54) 38%,rgba(5,5,5,.04) 100%)}
+  .spotlight-copy{left:16px;right:14px;bottom:13px}
+  .spotlight .eyebrow{font-size:8px;margin-bottom:5px;letter-spacing:1.5px}
+  .spotlight h2{font-size:clamp(18px,5.4vw,26px);margin-bottom:4px}
+  .spotlight p{font-size:10px;margin-bottom:9px}
+  .spot-cta{padding:8px 12px;font-size:10px;border-radius:9px}
+  .spotlight h2{font-size:30px}
+  .shelf-head{padding-left:14px;padding-right:14px}
+  .shelf-track{padding-left:14px;padding-right:14px}
+}
+
+
+/* ── Streamer-inspired premium catalogue UX ── */
+:root{
+  --stream-red:#e50914;
+  --gold-grad:linear-gradient(110deg,#f3dfa9,#c49a4c 55%,#8f682b);
+}
+body{background:#080808}
+header{
+  position:sticky;top:0;z-index:15;
+  display:flex;flex-wrap:wrap;align-items:center;gap:0 28px;
+  padding:15px clamp(16px,4vw,58px) 10px;
+  background:linear-gradient(180deg,rgba(5,5,5,.98),rgba(8,8,8,.92));
+  border:0;box-shadow:0 8px 28px rgba(0,0,0,.25);
+}
+header .row{flex:0 0 auto;min-width:190px}
+h1{font-size:25px;letter-spacing:-.8px;font-weight:900}
+h1 b{background:none;color:var(--stream-red);-webkit-text-fill-color:var(--stream-red)}
+#tabs{flex:1;min-width:180px;margin:0;gap:5px;order:2}
+.tab{padding:10px 13px 12px;color:#c5c0b8;font-size:13px;border:0;border-radius:8px}
+.tab:hover{color:#fff;background:rgba(255,255,255,.07)}
+.tab.on{color:#fff;border:0;background:rgba(229,9,20,.16);box-shadow:inset 0 -2px var(--stream-red)}
+#q{flex:0 1 260px;width:auto;margin:0 0 0 auto;order:1;border-radius:9px;background:#171717;border-color:#383838}
+#q:focus{border-color:#aaa;box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+.ib{background:#171717;border-color:#383838;color:#f4dca2}
+main{max-width:1800px}
+.spotlight{
+  width:100%;margin:0 auto 36px;border:0;border-radius:0;
+  aspect-ratio:16/7;max-height:690px;min-height:330px;
+  box-shadow:none;background-position:center 34%;
+}
+.spotlight::before{
+  background:
+   linear-gradient(0deg,#080808 0%,rgba(8,8,8,.82) 12%,rgba(8,8,8,.18) 54%,rgba(8,8,8,.18) 100%),
+   linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.35) 36%,transparent 75%);
+}
+.spotlight-copy{left:clamp(24px,6vw,100px);bottom:clamp(28px,5vw,76px);max-width:610px}
+.spotlight .eyebrow{
+ display:inline-flex;align-items:center;gap:8px;margin-bottom:13px;
+ color:#f0d69a;font-size:11px;font-weight:850;letter-spacing:2.4px;
+ text-transform:uppercase
+}
+.spotlight h2{font-size:clamp(30px,5.3vw,66px);line-height:1.02;letter-spacing:-1.7px;margin:0 0 12px;text-shadow:0 3px 20px #000}
+.spotlight p{font-size:clamp(12px,1.25vw,16px);color:#e0ddd7;line-height:1.5;margin:0 0 18px;max-width:490px}
+.spot-cta{
+ background:#f5f2eb;color:#111;border:0;border-radius:5px;
+ padding:12px 22px;font-size:14px;font-weight:850;
+ box-shadow:0 5px 20px rgba(0,0,0,.25);transition:transform .18s,background .18s
+}
+.spot-cta:hover{background:#fff;transform:translateY(-2px)}
+.shelf{margin:0 0 34px}
+.shelf-head{display:flex;align-items:baseline;gap:12px;padding:0 clamp(16px,4vw,58px);margin:0 0 12px}
+.shelf-head h2{font-size:clamp(17px,2vw,22px);margin:0;color:#f7f4ee;font-weight:800;letter-spacing:-.35px}
+.shelf-head span{font-size:10px;color:#a69d8c;text-transform:uppercase;letter-spacing:1.2px}
+.shelf-track{
+ display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;
+ scroll-snap-type:x mandatory;scrollbar-width:none;
+ padding:4px clamp(16px,4vw,58px) 14px;
+}
+.shelf-track::-webkit-scrollbar{display:none}
+.shelf-card{
+ flex:0 0 clamp(118px,13.2vw,190px);scroll-snap-align:start;
+ border:1px solid rgba(255,255,255,.09);border-radius:7px;
+ background:#141414;box-shadow:0 5px 18px rgba(0,0,0,.28);
+ overflow:hidden;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
+}
+.shelf-card .p{aspect-ratio:2/3;background:#191919}
+.shelf-card .poster-img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .35s ease,filter .35s ease}
+.shelf-card .t{min-height:45px;padding:9px 9px 10px;font-size:12px;color:#f3eee4}
+.shelf-card:hover{transform:scale(1.045);z-index:2;border-color:rgba(240,214,154,.7);box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.shelf-card:hover .poster-img{filter:brightness(1.08)}
+#grid{padding:18px clamp(16px,4vw,58px) 28px}
+#grid .c{border-radius:8px}
+#grid .p{aspect-ratio:2/3}
+.more{background:var(--gold-grad);color:#15110a}
+#det{z-index:25}
+@media(min-width:900px){
+ .spotlight{aspect-ratio:16/7}
+ .shelf-track{gap:15px}
+ .shelf-card{flex-basis:clamp(150px,14vw,205px)}
+}
+@media(max-width:700px){
+ header{gap:9px;padding:12px 13px 8px}
+ header .row{min-width:0;flex:1}
+ h1{font-size:22px}
+ #q{order:3;flex:1 0 100%;width:100%;margin:3px 0 0;padding:11px 13px 11px 40px}
+ #tabs{order:2;flex:1 0 100%;margin:4px 0 0}
+ .tab{padding:9px 12px;font-size:12px}
+ .spotlight{aspect-ratio:16/9;min-height:0;margin-bottom:25px;background-position:center}
+ .spotlight-copy{left:17px;right:15px;bottom:15px}
+ .spotlight .eyebrow{font-size:8px;letter-spacing:1.4px;margin-bottom:5px}
+ .spotlight h2{font-size:clamp(22px,7vw,34px);letter-spacing:-.6px;margin-bottom:5px}
+ .spotlight p{font-size:10px;line-height:1.35;margin-bottom:9px;max-width:85%}
+ .spot-cta{font-size:11px;padding:9px 13px}
+ .shelf{margin-bottom:23px}
+ .shelf-head{padding:0 14px;margin-bottom:8px}
+ .shelf-head h2{font-size:16px}
+ .shelf-track{gap:9px;padding:3px 14px 10px}
+ .shelf-card{flex-basis:clamp(112px,31vw,145px);border-radius:6px}
+ .shelf-card .t{font-size:11px;padding:8px;min-height:42px}
+ #grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px}
+ #grid .t{font-size:11px;padding:8px;min-height:43px}
+}
+@media(max-width:360px){
+ #grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+
+.loading-row{display:flex;gap:12px;padding:8px clamp(16px,4vw,58px) 20px;overflow:hidden}
+.loading-row i{display:block;flex:0 0 clamp(118px,13.2vw,190px);aspect-ratio:2/3;border-radius:7px;background:linear-gradient(100deg,#151515 20%,#222 38%,#151515 58%);background-size:220% 100%;animation:catalogueShimmer 1.35s linear infinite}
+@keyframes catalogueShimmer{to{background-position-x:-220%}}
+.safe-badge{font-size:10px;letter-spacing:1px;color:#d9c28e;border:1px solid rgba(217,194,142,.3);border-radius:20px;padding:5px 8px;white-space:nowrap}
+@media(max-width:700px){.loading-row{gap:9px;padding:6px 14px 15px}.loading-row i{flex-basis:clamp(112px,31vw,145px)}}
+
+/* ---- premium player ---- */
+#pl{background:#000;padding-left:0;padding-right:0}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#pl #vid{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain;background:#000}
+#vid::cue{background:rgba(0,0,0,.65);color:#fff;font-size:1.05em}
+#ui{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;opacity:0;pointer-events:none;transition:opacity .25s;background:linear-gradient(rgba(0,0,0,.75),transparent 28%,transparent 60%,rgba(0,0,0,.85))}
+#ui.on{opacity:1;pointer-events:auto}
+#ui .top{display:flex;align-items:center;gap:10px;padding:12px 14px 0}
+#ui .ti{flex:1;min-width:0}#ui .ti b{display:block;font-size:15px;color:#f7f2e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ui .ti small{display:block;font-size:11px;color:var(--ac2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{min-width:44px;height:44px;border-radius:22px;background:rgba(20,18,14,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);color:#f7f2e8;font-size:19px;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:0}
+.ib.wide{padding:0 14px;font-size:13px;font-weight:700;letter-spacing:.3px}
+.ib.sm{min-width:40px;height:40px;font-size:16px}.ib small{font-size:10px;font-weight:700}
+.ib.big{width:76px;height:76px;border-radius:50%;font-size:30px;background:linear-gradient(145deg,#d8b872,var(--ac));color:#17130b;border:0;box-shadow:0 8px 30px rgba(198,161,91,.35)}
+#ui .mid{display:flex;align-items:center;justify-content:center;gap:34px}
+#ui .mid .ib:not(.big){width:56px;height:56px;font-size:24px}
+#ui .bot{padding:0 14px 12px}
+.tm{display:flex;align-items:center;gap:10px;font-size:12px;color:#e8dfca;font-variant-numeric:tabular-nums}
+#bar{position:relative;flex:1;height:30px;touch-action:none;cursor:pointer}
+#bar::before{content:"";position:absolute;left:0;right:0;top:13px;height:4px;border-radius:4px;background:rgba(255,255,255,.2)}
+#bar i{position:absolute;left:0;top:13px;height:4px;border-radius:4px;width:0}
+#bf{background:rgba(255,255,255,.35)}#pg{background:linear-gradient(90deg,#a98842,var(--ac2))}
+#th{position:absolute;top:8px;left:0;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#f1d9a0;box-shadow:0 0 0 4px rgba(198,161,91,.3)}
+#ui .row{display:flex;align-items:center;gap:8px;margin-top:2px}#ui .sp{flex:1}
+#spin{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border:3px solid rgba(255,255,255,.2);border-top-color:var(--ac);border-radius:50%;animation:spn .8s linear infinite;pointer-events:none}
+@keyframes spn{to{transform:rotate(360deg)}}
+#fx{position:absolute;top:50%;margin-top:-20px;padding:10px 18px;border-radius:30px;background:rgba(0,0,0,.65);color:#fff;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:72%;overflow:auto;z-index:5;background:rgba(16,14,10,.97);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .28s ease}
+#sheet.open{transform:none}
+#sheet h4{margin:14px 0 8px;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--ac2)}#sheet h4:first-child{margin-top:0}
+#sheet select{width:100%;padding:10px;border-radius:10px;background:var(--card);color:#fff;border:1px solid var(--line)}
+
+/* ── Unified black & gold theme (visual-only overrides) ── */
+:root{
+  color-scheme:dark;
+  --bg:#080808;
+  --card:#17140e;
+  --line:rgba(214,176,92,.28);
+  --tx:#f7f0df;
+  --mu:#aaa08c;
+  --ac:#c6a15b;
+  --ac2:#f0d69a;
+  --gold-deep:#8d6b31;
+  --surface:linear-gradient(145deg,#211b10,#11100c);
+  --gold-grad:linear-gradient(110deg,#f4dfa9 0%,#c49a4c 55%,#8f682b 100%);
+  --stream-red:#c6a15b;
+}
+html,body,body{background-color:var(--bg);color:var(--tx)}
+body{
+  background:
+    radial-gradient(ellipse at 50% -18%,rgba(198,161,91,.13),transparent 48%),
+    #080808;
+}
+header{
+  background:linear-gradient(180deg,rgba(5,5,5,.98),rgba(12,10,7,.96));
+  border-bottom:1px solid var(--line);
+}
+h1 b{
+  color:transparent!important;
+  background:var(--gold-grad)!important;
+  background-clip:text!important;
+  -webkit-background-clip:text!important;
+  -webkit-text-fill-color:transparent!important;
+}
+.ib{
+  background:var(--surface);
+  border-color:var(--line);
+  color:var(--ac2);
+}
+.tab{color:#b6aa91}
+.tab:hover{color:var(--ac2);background:rgba(198,161,91,.08)}
+.tab.on{
+  color:var(--ac2);
+  background:rgba(198,161,91,.12);
+  box-shadow:inset 0 -2px var(--ac);
+}
+#q{
+  background-color:#17140e;
+  border-color:var(--line);
+  color:var(--tx);
+}
+#q:focus{border-color:var(--ac);box-shadow:0 0 0 2px rgba(198,161,91,.14)}
+.spotlight{border-color:rgba(214,176,92,.28)}
+.spotlight .eyebrow{color:var(--ac2)}
+.spot-cta{
+  background:var(--gold-grad);
+  color:#17120a;
+  border:1px solid rgba(240,214,154,.3);
+}
+.spot-cta:hover{background:var(--gold-grad);filter:brightness(1.08)}
+.shelf-head h2{color:#f7f0df}
+.shelf-head span{color:var(--mu)}
+.shelf-card{
+  background:var(--surface);
+  border-color:rgba(214,176,92,.2);
+}
+.shelf-card:hover{border-color:rgba(240,214,154,.7)}
+.c{
+  background:var(--surface);
+  border-color:rgba(214,176,92,.2);
+}
+.c:hover{border-color:rgba(240,214,154,.65)}
+.t{color:#eee4cd}
+.p span{
+  background:rgba(9,9,9,.9);
+  color:var(--ac2);
+  border-color:rgba(214,176,92,.4);
+}
+.msg button,.more,.play{
+  background:var(--gold-grad);
+  color:#17120a;
+  border-color:transparent;
+}
+#det{
+  background:
+    radial-gradient(ellipse at 50% 0,rgba(198,161,91,.10),transparent 42%),
+    var(--bg);
+}
+.tag{
+  background:rgba(198,161,91,.09);
+  border-color:rgba(198,161,91,.28);
+  color:var(--ac2);
+}
+.rt{color:var(--ac2)}
+.body h3{color:var(--ac2)}
+.ep,.sn,.dub{
+  background:#19160f;
+  border-color:var(--line);
+  color:#eee4cd;
+}
+.sn.on,.ep:active{
+  background:var(--gold-grad);
+  color:#17120a;
+  border-color:transparent;
+}
+#pl{background:#050505}
+.pbar{background:#100e0a;border-bottom:1px solid var(--line)}
+.pbar b{color:#f7f0df}
+.pbar button{
+  background:#211b10;
+  border-color:var(--line);
+  color:var(--ac2);
+}
+#pi{background:linear-gradient(180deg,#100e0a,var(--bg))}
+#pst{color:var(--ac2)}
+#sub,#sheet select{
+  background:#1b1812;
+  color:#eee4cd;
+  border-color:var(--line);
+}
+#ui .ti small{color:var(--ac2)}
+.ib.big{
+  background:var(--gold-grad);
+  color:#17120a;
+  border-color:transparent;
+}
+#pg{background:var(--gold-grad)}
+#th{
+  background:var(--ac2);
+  box-shadow:0 0 0 4px rgba(198,161,91,.3);
+}
+#spin{border-top-color:var(--ac)}
+#sheet{
+  background:rgba(16,14,10,.98);
+  border-color:var(--line);
+}
+#sheet h4{color:var(--ac2)}
+.safe-badge{
+  color:var(--ac2);
+  border-color:rgba(214,176,92,.38);
+}
+#set{background:rgba(0,0,0,.78)}
+#set div{
+  background:linear-gradient(145deg,#211c12,#11100d);
+  border-color:rgba(214,176,92,.32);
+}
+#set b{color:var(--ac2)}
+#set label{color:#c0b394}
+#set input{
+  background:#0c0b09;
+  border-color:var(--line);
+  color:#f5ead2;
+}
+button:focus-visible,a:focus-visible,input:focus-visible{
+  outline-color:var(--ac2);
+}
+.loading-row i{
+  background:linear-gradient(100deg,#17140e 20%,#292319 38%,#17140e 58%);
+  background-size:220% 100%;
+}
+
+
+/* ── Single-line brand + bottom navigation ── */
+header .row{flex:0 0 auto;min-width:0}
+h1{white-space:nowrap;font-size:22px!important;line-height:1.1}
+body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+#bnav{
+  position:fixed;left:0;right:0;bottom:0;z-index:22;
+  display:flex;align-items:center;justify-content:space-around;
+  background:rgba(10,9,7,.96);backdrop-filter:blur(16px);
+  border-top:1px solid var(--line);
+  padding:7px 10px calc(7px + env(safe-area-inset-bottom));
+}
+.nb{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  background:none;border:0;color:var(--mu);font-size:11px;font-weight:700;
+  padding:6px 4px;border-radius:12px;
+}
+.nb i{font-style:normal;font-size:18px;line-height:1}
+.nb.on{color:var(--ac2);background:rgba(198,161,91,.12)}
+.page-panel{max-width:760px;margin:0 auto;padding:18px 16px 32px}
+.page-panel h2{margin:0 0 14px;font-size:22px;color:var(--ac2)}
+#setPanel .set-group{margin-bottom:18px}
+#setPanel .set-title{
+  font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;
+  color:var(--ac2);margin:0 0 8px 4px;opacity:.9;
+}
+#setPanel .cardbox{
+  background:linear-gradient(155deg,rgba(31,26,18,.98),rgba(15,14,11,.98));
+  border:1px solid rgba(214,176,92,.24);border-radius:18px;overflow:hidden;
+  box-shadow:0 12px 32px rgba(0,0,0,.35);
+}
+#setPanel .set-row{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:15px 16px;border-bottom:1px solid rgba(214,176,92,.12);
+}
+#setPanel .set-row:last-child{border-bottom:0}
+#setPanel .set-row-text{flex:1;min-width:0}
+#setPanel .set-row-text b{display:block;font-size:14.5px;color:var(--tx);font-weight:700}
+#setPanel .set-row-text small{display:block;font-size:12px;color:var(--mu);margin-top:3px;line-height:1.35}
+#setPanel .set-pill{
+  background:rgba(198,161,91,.14);border:1px solid rgba(214,176,92,.38);
+  color:var(--ac2);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;
+  white-space:nowrap;
+}
+#setPanel .set-switch{
+  position:relative;width:48px;height:28px;border-radius:999px;border:0;
+  background:#2a251c;transition:background .2s;flex:none;padding:0;
+}
+#setPanel .set-switch::after{
+  content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+  background:#bfb6a2;transition:transform .2s,background .2s;
+}
+#setPanel .set-switch.on{background:var(--gold-grad)}
+#setPanel .set-switch.on::after{transform:translateX(20px);background:#17120a}
+#livePanel .cardbox{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#livePanel h2{color:var(--ac2)}
+#livePanel .set-field{padding:14px 16px}
+#livePanel label{display:block;font-size:12.5px;color:var(--tx);font-weight:700;margin:0 0 6px}
+#livePanel input,#livePanel select,#setPanel #addonUrl{width:100%;box-sizing:border-box;padding:11px 12px;margin:0 0 8px;border-radius:10px;background:#0a0907;color:var(--tx);border:1px solid var(--line);font-size:13px}
+#livePanel .set-save,#setPanel #addonAdd{padding:10px 16px;margin-right:8px;border-radius:999px;border:1px solid var(--line);background:#211c12;color:var(--ac2);font-weight:700;font-size:12.5px}
+#livePanel .set-hint{display:block;font-size:12px;color:var(--mu);margin-top:8px}
+#chMore[hidden]{display:none}
+#m3uTabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#chList{display:grid;gap:8px}
+.ch{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:12px;background:#14120d;border:1px solid var(--line);color:var(--tx);min-width:0}
+.ch img{width:44px;height:44px;object-fit:contain;flex:0 0 44px}
+.ch span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ch small{display:block;color:var(--mu);font-size:11.5px}
+#setPanel .set-field{padding:14px 16px;border-bottom:1px solid rgba(214,176,92,.12)}
+#setPanel .set-field:last-child{border-bottom:0}
+#setPanel label{display:block;font-size:12.5px;color:var(--tx);font-weight:700;margin:0 0 4px}
+#setPanel .set-hint{display:block;font-size:11.5px;color:var(--mu);margin:0 0 8px}
+#setPanel input{
+  width:100%;padding:11px 12px;border-radius:11px;border:1px solid rgba(214,176,92,.22);
+  background:#0a0907;color:#f5ead2;font-size:13px;outline:0;
+}
+#setPanel input:focus{border-color:var(--ac);box-shadow:0 0 0 3px rgba(198,161,91,.12)}
+#setPanel .set-save{
+  width:100%;margin-top:6px;padding:14px;border:0;border-radius:14px;
+  background:var(--gold-grad);color:#17120a;font-size:14.5px;font-weight:800;
+  letter-spacing:.2px;box-shadow:0 8px 24px rgba(157,117,47,.25);
+}
+
+
+#hdr[hidden]{display:none}
+/* ===== Premium black & gold download sheet + download manager ===== */
+:root{--gold:#d4af37;--gold-hi:#f0d69a;--gold-dim:rgba(212,175,55,.34);--ink:#070706;--ink2:#100e0a;--ink3:#17140e;--ok:#8fd19e;--bad:#ff9b8f}
+@keyframes dlUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes dlShimmer{0%{background-position:-240px 0}100%{background-position:240px 0}}
+@keyframes dlSpin{to{transform:rotate(360deg)}}
+@keyframes dlIndet{0%{transform:translateX(-100%)}100%{transform:translateX(320%)}}
+#dlModal{position:fixed;inset:0;z-index:35;background:#000;display:none}
+#dlModal.open{display:block}
+#dlModal .dls{display:flex;flex-direction:column;width:100%;height:100%;max-width:640px;margin:0 auto;background:#000;animation:dlUp .24s ease-out;padding-top:env(safe-area-inset-top,0px)}
+@media(min-width:700px){#dlModal{background:rgba(0,0,0,.88)}#dlModal .dls{height:min(92vh,860px);margin-top:4vh;border-radius:24px;border:1px solid rgba(255,255,255,.08);overflow:hidden}}
+.dls-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px}
+.dls-ht{min-width:0;flex:1}
+.dls-ht h3{margin:0;font-size:19px;line-height:1.25;color:#fff;font-weight:750;word-break:break-word}
+.dls-ht p{margin:3px 0 0;font-size:12.5px;color:#8c8880}
+.dls-x{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:#161616;color:#d6d1c4;font-size:15px;display:grid;place-items:center}
+.dls-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 14px 18px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
+.dls-sec{background:#0d0d0d;border:1px solid rgba(255,255,255,.07);border-radius:20px;padding:14px;flex:none}
+.dls-sh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.dls-sh h4{margin:0;font-size:15px;font-weight:750;color:#fff}
+.dls-sh span{font-size:12px;color:#8c8880;text-align:right}
+.dls-lbl{font-size:12px;color:#8c8880;margin:14px 0 8px}
+.dls-chips{display:flex;flex-wrap:wrap;gap:8px}
+.dls-chips.scrolly{max-height:128px;overflow-y:auto;overscroll-behavior:contain}
+.dls-chip{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;padding:7px 12px;border-radius:13px;border:1px solid rgba(255,255,255,.12);background:#151515;color:#fff;font:inherit;text-align:left}
+.dls-chip b{font-size:13px;font-weight:700;line-height:1.25}
+.dls-chip small{font-size:10.5px;color:#8c8880;line-height:1.3}
+.dls-chip.dim{opacity:.55}
+.dls-chip.sel{border:1.5px solid var(--gold);padding:6.5px 11.5px;background:rgba(212,175,55,.1)}
+.dls-chip.sel b{color:var(--gold-hi)}
+.dls-list{display:grid;gap:9px}
+.dls-card{display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;font:inherit;color:#fff;padding:13px;border-radius:16px;background:#141414;border:1px solid rgba(255,255,255,.08)}
+.dls-card:active{transform:scale(.995)}
+.dls-card.sel{border:1.5px solid var(--gold);padding:12.5px;background:rgba(212,175,55,.09)}
+.dls-card.off{opacity:.6}
+.dls-rad{flex:none;width:19px;height:19px;border-radius:50%;border:2px solid rgba(255,255,255,.3);margin-top:1px;position:relative}
+.sel>.dls-rad{border-color:var(--gold)}
+.sel>.dls-rad::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--gold)}
+.dls-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.dls-name{font-size:13.5px;font-weight:650;line-height:1.35;word-break:break-word;color:#fff}
+.dls-name.unk{color:#8c8880;font-weight:500}
+.sel .dls-name{color:var(--gold-hi)}
+.dls-badges{display:flex;flex-wrap:wrap;gap:6px}
+.dls-b{font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.07);color:#dcd6c8}
+.dls-b.g{background:rgba(212,175,55,.15);color:var(--gold-hi)}
+.dls-sub{font-size:12px;color:#8c8880;line-height:1.4;word-break:break-word}
+.dls-av{font-size:11.5px;font-weight:650}
+.dls-av.ok{color:var(--ok)}.dls-av.no{color:#8c8880;font-weight:500}
+.dls-opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:#fff;padding:11px 12px;border-radius:14px;background:#141414;border:1px solid rgba(255,255,255,.08)}
+.dls-opt.sel{border:1.5px solid var(--gold);padding:10.5px 11.5px;background:rgba(212,175,55,.09)}
+.dls-opt .dls-main{gap:2px}.dls-opt .dls-rad{margin-top:0}
+.dls-kv{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.dls-kv div{min-width:0}.dls-kv .wide{grid-column:1/-1}
+.dls-kv small{display:block;font-size:11.5px;color:#8c8880;margin-bottom:2px}
+.dls-kv span{display:block;font-size:13px;color:#fff;font-weight:600;line-height:1.35;word-break:break-word}
+.dls-kv span.unk{color:#8c8880;font-weight:500}
+.dls-fine{margin-top:10px;font-size:11.5px;color:#8c8880;line-height:1.45}
+.dls-note{padding:12px 14px;border-radius:14px;border:1px dashed rgba(255,255,255,.16);color:#a29e94;font-size:12.5px;line-height:1.5}
+.dls-note small{display:block;margin-top:4px;font-size:11.5px;color:#8c8880;word-break:break-word}
+.dls-note.err{border-color:rgba(255,155,143,.45);color:var(--bad)}
+.dls-note.err b{color:#fff}
+.dls-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dls-note button{padding:8px 13px;border-radius:10px;border:1px solid var(--gold-dim);background:transparent;color:var(--gold-hi);font-weight:700;font-size:12px}
+.dls-note>button{margin-top:10px;display:block}
+.dls-skel{height:76px;border-radius:16px;background:linear-gradient(90deg,#111 0,#1c1a14 50%,#111 100%);background-size:480px 100%;animation:dlShimmer 1.2s linear infinite}
+.dls-skel+.dls-skel{margin-top:9px}.dls-skel.s{height:52px}
+.dls-spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid rgba(212,175,55,.3);border-top-color:var(--gold);animation:dlSpin .8s linear infinite;vertical-align:-2px;margin-right:6px}
+.dls-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.dls-seg button{padding:10px 8px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:#141414;color:#e9e2d0;font-weight:700;font-size:13px;display:flex;flex-direction:column;gap:1px;align-items:center}
+.dls-seg button small{font-size:11px;font-weight:500;color:#8c8880}
+.dls-seg button.sel{border:1.5px solid var(--gold);color:var(--gold-hi);background:rgba(212,175,55,.1)}
+.dls-foot{border-top:1px solid rgba(255,255,255,.08);background:#000;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.dls-sum{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;font-size:12.5px;line-height:1.4;color:#fff;min-height:35px}
+.dls-sum b{font-weight:650;word-break:break-word}.dls-sum .mu{color:#8c8880}
+#dlGo{width:100%;padding:15px 10px;border-radius:16px;font-size:15px;font-weight:800;background:var(--gold-grad);border:0;color:#17120a;box-shadow:0 8px 22px rgba(212,175,55,.22)}
+#dlGo[disabled]{opacity:.35;box-shadow:none}
+.uhd-toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:88vw;background:#0d0b07;color:var(--gold-hi);border:1px solid var(--gold);padding:11px 18px;border-radius:14px;z-index:99999;font:600 13.5px/1.4 system-ui;text-align:center;animation:dlUp .2s ease-out}
+.uhd-toast.err{color:var(--bad);border-color:rgba(255,155,143,.6)}
+#uhdConfirm{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.8);display:grid;place-items:center;padding:24px}
+#uhdConfirm .cbox{width:100%;max-width:340px;background:var(--ink);border:1px solid var(--gold-dim);border-radius:18px;padding:20px;animation:dlUp .2s ease-out}
+#uhdConfirm p{margin:0 0 16px;color:#fff;font-size:14.5px;line-height:1.5}
+#uhdConfirm .cb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#uhdConfirm button{padding:12px;border-radius:12px;font-weight:800;font-size:13.5px;border:1px solid rgba(255,255,255,.28);background:transparent;color:#e9e2d0}
+#uhdConfirm button.go{background:var(--gold-grad);border:0;color:#17120a}
+
+/* Download manager */
+.dl-card{display:flex;gap:12px;padding:12px;margin-bottom:12px;background:var(--ink3);border:1px solid var(--gold-dim);border-radius:16px}
+.dl-card.err{border-color:rgba(255,155,143,.55)}
+.dl-ph{width:54px;height:80px;border-radius:9px;flex:none;display:grid;place-items:center;background:#17140e;border:1px solid var(--gold-dim);color:var(--gold);font-size:22px}
+.dl-card img{width:54px;height:80px;object-fit:cover;border-radius:9px;background:#1a1710;flex:none}
+.dl-info{flex:1;min-width:0}
+.dl-info b{display:block;font-size:14.5px;color:#fff;line-height:1.3;word-break:break-word}
+.dl-file{font-size:11.5px;color:var(--mu);margin-top:3px;line-height:1.4;word-break:break-all}
+.dl-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.dl-tags span{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:7px;background:rgba(255,255,255,.07);color:#d8d0bd}
+.dl-tags span.g{background:rgba(212,175,55,.15);color:var(--gold-hi)}
+.dl-tags span.ok{color:var(--ok)}.dl-tags span.bad{color:var(--bad)}
+.dl-pbar{position:relative;height:6px;border-radius:999px;background:rgba(255,255,255,.12);margin:10px 0 6px;overflow:hidden}
+.dl-pbar i{display:block;height:100%;background:var(--gold-grad);border-radius:999px;transition:width .3s}
+.dl-pbar.indet i{position:absolute;width:30%;animation:dlIndet 1.3s ease-in-out infinite}
+.dl-pbar.paused i{filter:grayscale(.8) brightness(.8)}
+.dl-stat{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--mu);flex-wrap:wrap}
+.dl-stat b{color:#fff;font-weight:700;display:inline}
+.dl-err{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,155,143,.09);border:1px solid rgba(255,155,143,.35);color:var(--bad);font-size:12px;line-height:1.45}
+.dl-err.warn{background:rgba(212,175,55,.08);border-color:var(--gold-dim);color:var(--gold-hi)}
+.dl-acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.dl-acts button{background:transparent;border:1px solid var(--gold-dim);color:var(--gold-hi);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:800}
+.dl-acts button.pri{background:var(--gold-grad);border:0;color:#17120a}
+.dl-acts button.dng{border-color:rgba(255,255,255,.22);color:#cfc7b4}
+@media(prefers-reduced-motion:reduce){#dlModal .dls,.dls-skel,.dls-spin,.dl-pbar.indet i,.uhd-toast{animation:none}}
+
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="row"><h1>UHD <b>Stream</b></h1></div>
+  <div class="tabs" id="tabs"></div>
+  <input id="q" type="search" placeholder="Search titles (press Enter)…">
+</header>
+<main>
+  <section id="spotlight" class="spotlight" hidden aria-label="Featured title">
+    <div class="spotlight-copy">
+      <span class="eyebrow">✦ CURATED FOR YOU</span>
+      <h2 id="spot-title">Featured tonight</h2>
+      <p id="spot-sub">Discover your next favourite</p>
+      <button id="spot-open" class="spot-cta">Explore title <span>→</span></button>
+    </div>
+    <div class="spotlight-shade"></div>
+  </section>
+  <div id="shelves"></div>
+  <div id="grid"></div>
+  <button class="more" id="more" hidden>Load more</button>
+</main>
+
+<section id="dlPanel" class="page-panel" hidden>
+  <h2>Downloads</h2>
+  <div id="dlList"></div>
+</section>
+
+<section id="setPanel" class="page-panel" hidden>
+  <h2>Settings</h2>
+
+  <div class="set-group">
+    <div class="set-title">Downloads</div>
+    <div class="cardbox">
+      <div class="set-row">
+        <div class="set-row-text">
+          <b>Simultaneous Downloads</b>
+          <small>How many files download at once (rest stay queued)</small>
+        </div>
+        <select id="maxDlSel" style="width:auto;min-width:110px;padding:8px 10px;border-radius:10px;background:#0a0907;color:var(--ac2);border:1px solid var(--line);font-size:12.5px;font-weight:700">
+          <option value="1">1 at a time</option>
+          <option value="2">2 at a time</option>
+          <option value="3">3 at a time</option>
+          <option value="4">4 at a time</option>
+          <option value="5">5 at a time</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="set-group">
+    <div class="set-title">Safety &amp; Parental</div>
+    <div class="cardbox">
+      <div class="set-row">
+        <div class="set-row-text">
+          <b>Adult Content Lock</b>
+          <small id="strictDesc">Warns before playing 18+ titles. XXX content is always hidden</small>
+        </div>
+        <button class="set-switch on" id="strictBtn" role="switch" aria-checked="true" aria-label="Adult Content Lock"></button>
+      </div>
+      <div class="set-row">
+        <div class="set-row-text">
+          <b>Parental PIN</b>
+          <small id="pinDesc">Not set</small>
+        </div>
+        <button class="set-pill" id="pinBtn">Set PIN</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="set-group">
+    <div class="set-title">Stream providers</div>
+    <div class="cardbox" id="provList"></div>
+  </div>
+
+</section>
+
+<section id="livePanel" class="page-panel" hidden>
+  <h2>Live TV</h2>
+  <div class="cardbox">
+    <div class="set-field">
+      <label for="m3uUrl">M3U playlist</label>
+      <input id="m3uUrl" type="url" placeholder="Paste your playlist link" autocomplete="off">
+      <button class="set-save" id="m3uAdd">Add playlist</button>
+      <button class="set-save" id="m3uFileBtn">Import file</button>
+      <input id="m3uFile" type="file" hidden>
+      <span class="set-hint" id="liveMsg" role="status"></span>
+    </div>
+  </div>
+  <div id="m3uTabs"></div>
+  <div id="liveFilters" hidden>
+    <input id="chQ" type="search" placeholder="Search channels…">
+    <select id="chGroup" aria-label="Channel category"></select>
+  </div>
+  <div id="chList"></div>
+  <button class="more" id="chMore" hidden>Show more</button>
+</section>
+
+<nav id="bnav" aria-label="Main navigation">
+  <button class="nb on" data-nav="home"><i>🏠</i><span>Home</span></button>
+  <button class="nb" data-nav="live"><i>📺</i><span>Live TV</span></button>
+  <button class="nb" data-nav="downloads"><i>⬇</i><span>Downloads</span></button>
+  <button class="nb" data-nav="settings"><i>⚙</i><span>Settings</span></button>
+</nav>
+
+<section id="det"><div class="hero" id="hero"></div><div class="body" id="dbody"></div></section>
+<button class="back" id="back">←</button>
+
+<section id="pl">
+<div class="pbar" id="ytbar" hidden><button id="ytc" aria-label="Close">←</button><b id="ytt"></b></div>
+<div id="stage">
+  <video id="vid" playsinline autoplay></video>
+  <iframe id="yt" hidden allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:2"></iframe>
+  <div id="spin" hidden></div><div id="fx"></div>
+  <div id="ui">
+    <div class="top"><button class="ib" id="pc" aria-label="Close">←</button><div class="ti"><b id="pt"></b><small id="pst"></small></div><button class="ib" id="cfg" aria-label="Settings">⚙</button></div>
+    <div class="mid"><button class="ib" id="b10">⟲<small>10</small></button><button class="ib big" id="pp">▶</button><button class="ib" id="f10">⟳<small>10</small></button></div>
+    <div class="bot">
+      <div class="tm"><span id="cu">0:00</span><div id="bar"><i id="bf"></i><i id="pg"></i><u id="th"></u></div><span id="du">0:00</span></div>
+      <div class="row"><button class="ib sm" id="mu">🔊</button><span class="sp"></span><button class="ib sm wide" id="spd">1×</button><button class="ib sm wide" id="asp">Fit</button><button class="ib sm" id="fs">⛶</button></div>
+    </div>
+  </div>
+</div>
+<div id="sheet">
+  <h4>Quality</h4><div id="srcs"></div>
+  <h4>Subtitles</h4><select id="sub" hidden></select><small id="nosub" style="color:var(--mu)">No subtitles for this stream</small>
+  <button class="sn" id="shut" style="margin-top:14px;width:100%">Done</button>
+</div>
+</section>
+
+
+
+<div id="dlModal" role="dialog" aria-modal="true" aria-label="Download options">
+  <div class="dls">
+    <div class="dls-head">
+      <div class="dls-ht"><h3 id="dlTitle">Download</h3><p id="dlSub2"></p></div>
+      <button id="dlCancelX" class="dls-x" aria-label="Close download options">✕</button>
+    </div>
+    <div class="dls-scroll" id="dlScroll">
+      <div id="dlScopeWrap" hidden><div id="dlScope" class="dls-seg"></div></div>
+      <section class="dls-sec">
+        <div class="dls-sh"><h4>Provider &amp; language</h4><span id="dlProvCount"></span></div>
+        <div id="dlProv"></div>
+      </section>
+      <section class="dls-sec">
+        <div class="dls-sh"><h4>Available streams</h4><span id="dlStreamCount"></span></div>
+        <div id="dlStreams" class="dls-list"></div>
+      </section>
+      <section class="dls-sec">
+        <div class="dls-sh"><h4>Video &amp; audio details</h4></div>
+        <div id="dlFmtBox"></div>
+      </section>
+      <section class="dls-sec">
+        <div class="dls-sh"><h4>Subtitles</h4><span id="dlSubCount"></span></div>
+        <div id="dlSubs" class="dls-list"></div>
+      </section>
+    </div>
+    <div class="dls-foot">
+      <div id="dlSummary" class="dls-sum"></div>
+      <button id="dlGo" disabled>Download</button>
+    </div>
+  </div>
+</div>
+
+<script src="sources.js" defer></script>
+<script>
+const DEF={wp:"",mp:"",base:"",proxy:""};
+const $=s=>document.querySelector(s);
+let cfg={...DEF};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem("cfg2")||"{}"))}catch(e){}
+// drop any saved MovieBox host / proxy from older versions
+if(/moviebox/i.test(cfg.base||""))cfg.base="";if(/moviebox/i.test(cfg.proxy||""))cfg.proxy="";
+let CATALOG=[],cur=null,page=1,items=[],busy=false,end=false,mode="cat",SEEN_TITLES=new Set();
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---- network: native Android.httpGet -> direct -> proxy ----
+let LOG=[];
+const NAT=typeof Android!=="undefined"&&Android.httpGet;
+const NP={};window.__nat=(id,status,b64)=>{const p=NP[id];delete NP[id];if(p)p(status,b64)};
+let NID=0;
+function natGet(url,h){return new Promise(ok=>{const id=++NID;NP[id]=(st,b)=>ok({status:st,text:new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)))});Android.httpGet(id,url,JSON.stringify(h||{}))})}
+async function get(url,extraHeaders={}){
+  if(NAT){
+    const r=await natGet(url,extraHeaders);
+    if(r.status<200||r.status>=300){LOG.push("ERR HTTP "+r.status+" | "+url.replace(/^https?:\/\//,"").slice(0,70));throw new Error("HTTP "+r.status+(r.text?": "+String(r.text).replace(/\s+/g," ").slice(0,90):""))}
+    if(!r.text.trim())throw new Error("Empty response");
+    LOG.push("OK  "+url.replace(/^https?:\/\//,"").slice(0,70));return r.text;
+  }
+  const tries=[...(cfg.wp?[cfg.wp.replace("{url}",encodeURIComponent(url))]:[]),url,...(cfg.proxy?[cfg.proxy.replace("{url}",encodeURIComponent(url))]:[]),"https://corsproxy.io/?url="+encodeURIComponent(url)];
+  let last;
+  for(const u of tries){
+    const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);
+    try{
+      const r=await fetch(u,{signal:ac.signal,headers:{Accept:"application/json, text/html",...extraHeaders}});
+      clearTimeout(t);
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const txt=await r.text();
+      if(!txt.trim())throw new Error("Empty response");
+      LOG.push("OK  "+u.replace(/^https?:\/\//,"").slice(0,70));
+      return txt;
+    }catch(e){clearTimeout(t);last=e;LOG.push("ERR "+e.message+" | "+u.replace(/^https?:\/\//,"").slice(0,70))}
+  }
+  throw last||new Error("Network error");
+}
+const getFast=(url,ms=5000,h={})=>Promise.race([get(url,h),new Promise((_,rej)=>setTimeout(()=>rej(new Error("Timeout")),ms))]);
+async function postFast(url,bodyObj,ms=6000,extraHeaders={}){
+  const bodyStr=JSON.stringify(bodyObj);
+  if(typeof Android!=="undefined"&&Android.httpPost){
+    return Promise.race([
+      new Promise((ok,rej)=>{
+        const id=++NID;
+        NP[id]=(st,b)=>{
+          const t=new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)));
+          if(st<200||st>=300)rej(new Error("HTTP "+st+(t?": "+t.replace(/\s+/g," ").slice(0,90):"")));else ok(t);
+        };
+        Android.httpPost(id,url,JSON.stringify(extraHeaders||{}),bodyStr);
+      }),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error("Timeout")),ms))
+    ]);
+  }
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);
+  try{
+    const r=await fetch(url,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json",...extraHeaders},body:bodyStr});
+    clearTimeout(t);
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return await r.text();
+  }catch(e){clearTimeout(t);throw e}
+}
+
+// ---- two-tier adult & 18+ screening ----
+// Tier 1 (explicit / XXX): porn, erotica, adult-platform titles, XXX / X ratings, provider "adult" flags
+//   -> ALWAYS hidden from catalogue, search and playback. The Adult Content Lock does not change this.
+// Tier 2 (mature 18+, not XXX): 18+ / R / TV-MA / mild sexual themes / Horror
+//   -> always visible and playable; a warning is shown before playing ONLY when the Adult Content Lock is ON.
+let STRICT=true;try{STRICT=localStorage.getItem("safe2")!=="0"}catch(e){}
+const EXPLICIT_GENRE=/\b(erotic|erotica|adult|sexploitation|softcore|hentai|porn|porno|xxx)\b/i;
+const genreText=r=>[r.genre,r.genres,r.tags].flat().filter(v=>v!=null).map(String).join(",");
+let PIN="";try{PIN=localStorage.getItem("pin1")||""}catch(e){}
+const askPin=()=>!PIN||prompt("Enter parental PIN")===PIN;
+const VC=(()=>{try{return JSON.parse(localStorage.getItem("vc4")||"{}")}catch(e){return{}}})();
+const nrm=t=>String(t||"").toLowerCase().replace(/\s*,?\s*season\s*\d+.*$/i,"").replace(/\s*[\[(].*?[\])]\s*/g," ").replace(/[^a-z0-9]+/g," ").trim();
+const MATURE_RATING=/^(?:16\+|17\+|18\+?|r18|nc[\s-]?17\+?|tv[\s-]?ma|r|r\+|unrated|not\s+for\s+minors)$/i;
+const XXX_RATING=/^(?:xxx|x|rx|explicit|adults?\s+only)$/i;
+// Explicit (XXX-type) terms. HARD_CORE is checked in every text field (also descriptions); HARD_NAMES only in
+// titles / names / genres / tags so a stray word in a synopsis never hides a normal title.
+const HARD_CORE=/\b(porn|porno|pornography|pornographic|xxx|hentai|erotic|erotica|nsfw|softcore|orgy|threesome|incest|fetish|bdsm|dominatrix|bondage|masturbat\w*|foreplay|orgasm\w*|milf|cam\s*girl|camgirl|cuckold|nymphomaniac|onlyfans)\b/i;
+const HARD_NAMES=/\b(charmsukh|palang\s*tod|gandii?\s*baat|ullu|kooku|primeflix|hotshots|nuefliks|bigshots|rabbit\s*movies|hotmasti|besharams|moodx|hitprime|cineprime|showhit|feneo|chikooflix|boommovies|neonx|mirchiplay|kangan|digimovieplex|hotx|voovi|fliz\w*|playboy|playgirl|uncensored|emmanuelle|caligula)\b/i;
+// Mild / suggestive terms: never hidden. Only used (title + genre) to flag a title as mature so the 18+ warning shows.
+const SOFT_WORDS=/\b(sex|sexy|sexual|sexuality|sexually|nudity|nude|nudes|naked|sensual|sensuality|sensuous|seduc\w*|topless|striptease|stripper|strip\s*club|lingerie|kinky|hardcore|breasts?|boobs|cleavage|prostitut\w*|brothel|escort|call\s*girl|sugar\s*daddy|sugar\s*baby|cougar|lovemaking|making\s*love|swingers|showgirls|365\s*days|fifty\s*shades|ecchi|taboo|voyeur|peeping|lust\s*stories|mastram|kama\s*sutra|kamasutra|altbalaji|alt\s*balaji|bhabhi|bhabhiji|devar|jeth|sasur|nanad|chachi|mausi|auntie|nighty|kamwali|suhaa?graat|hawas|jism|khwahish|rangrasiya|ashleel)\b/i;
+const RATING_KEYS=/^(rating|agerating|contentrating|maturityrating|certification|classification|parentalrating)$/i;
+let HIDDEN=new Set();try{HIDDEN=new Set(JSON.parse(localStorage.getItem("hidden1")||"[]"))}catch(e){}
+
+async function checkTitleStatus(title){
+  const k=nrm(title);if(!k)return "ok";return VC[k]||"ok";
+}
+function verifyCards(){ /* Screened synchronously via isAllowedTitle; external check runs on openDet only so shelves/search load instantly */ }
+function hasExplicitSignal(value,depth=0,seen=new Set(),deep=false){
+  if(value==null||depth>7)return false;
+  if(typeof value==="string"||typeof value==="number"){const t=String(value);return HARD_CORE.test(t)||(!deep&&HARD_NAMES.test(t))}
+  if(typeof value!=="object"||seen.has(value))return false;
+  seen.add(value);
+  for(const [key,val] of Object.entries(value)){
+    const isDesc=/descr|content|overview|synopsis|plot|summary/i.test(key);
+    if(typeof val==="object"){if(hasExplicitSignal(val,depth+1,seen,deep||isDesc))return true}
+    else if((isDesc||/genre|tag|label|title|name|classif|category/i.test(key))&&hasExplicitSignal(val,depth+1,seen,deep||isDesc))return true;
+  }
+  return false;
+}
+const RATING_FIELDS=["rating","ageRating","contentRating","maturityRating","certification","classification","parentalRating"];
+const softText=r=>[r.title,r.name,r.origTitle,genreText(r)].filter(v=>v!=null&&v!=="").map(String).join(" , ");
+// Tier 1: explicit / XXX content. Independent of the Adult Content Lock.
+function isExplicitRecord(record){
+  if(!record)return false;
+  if(record.adult===true||record.isAdult===true||record.is_adult===true)return true;
+  for(const k of RATING_FIELDS){if(record[k]!=null&&XXX_RATING.test(String(record[k]).trim()))return true}
+  if(EXPLICIT_GENRE.test(genreText(record)))return true;
+  return hasExplicitSignal(record);
+}
+// Tier 2: 18+ but not XXX. Drives the play warning (shown only while the lock is ON).
+function needsAgeConfirm(record){
+  if(!record)return false;
+  for(const k of RATING_FIELDS){
+    if(record[k]!=null&&MATURE_RATING.test(String(record[k]).trim()))return true;
+  }
+  const g=genreText(record);
+  if(/\b(horror|gore|slasher)\b/i.test(g))return true;
+  return SOFT_WORDS.test(softText(record));
+}
+function isAllowedTitle(record,detail){
+  if(!record)return false;
+  const hk=String(record.id||record.detailPath||"");
+  if(hk&&HIDDEN.has(hk))return false;
+  return !isExplicitRecord(record);
+}
+const BLOCKED_SEARCH={test:t=>HARD_CORE.test(String(t))||HARD_NAMES.test(String(t))};
+
+// ---- Native provider catalogue adapters (Castle only) ----
+function providerCard(x,provider){
+  return {id:String(x.id||""),source:"provider",provider,type:x.isTv?"series":"movie",title:String(x.name||""),
+    image:String(x.poster||""),background:String(x.poster||""),genres:Array.isArray(x.genres)?x.genres:[],
+    adult:x.adult===true||x.isAdult===true||x.is_adult===true,
+    rating:String(x.rating||x.ageRating||x.contentRating||""),
+    description:String(x.description||""),releaseInfo:String(x.year||"")};
+}
+function dedupeCards(list){
+  const out=[];
+  for(const c of list){if(!c||!c.id||!c.title||!c.image||!isAllowedTitle(c,false))continue;
+    const k=nrm(c.title);if(!k||SEEN_TITLES.has(k))continue;SEEN_TITLES.add(k);out.push(c)}
+  return out;
+}
+async function nativeSearch(provider,term){
+  const r=await provCall("provSearch",provider,term,"",-1);
+  if(!r||!r.ok||((r.items||[]).length===0&&r.providerError))throw new Error(r?.providerError||r?.error||provider+" catalogue unavailable");
+  return (r.items||[]).map(x=>providerCard(x,provider));
+}
+async function initCatalog(){
+  if(CATALOG.length)return;
+  CATALOG=[
+    {title:"Discover",kind:"discover"},
+    {title:"Movies",kind:"movies"},
+    {title:"Series",kind:"series"},
+    {title:"Anime",kind:"anime"}
+  ];
+  cur=CATALOG[0];
+  tabs();
+  load();
+
+}
+function tabs(){
+  const base=CATALOG.map((c,i)=>`<button class="tab ${mode==="cat"&&c===cur?"on":""}" data-i="${i}">${esc(c.title)}</button>`).join("");
+  $("#tabs").innerHTML=base;
+}
+$("#tabs").onclick=e=>{
+  const b=e.target.closest('[data-i]');if(!b)return;const i=Number(b.dataset.i);if(!Number.isFinite(i))return;cur=CATALOG[i];mode="cat";$("#q").value="";tabs();reset()
+};
+function reset(){
+  // Invalidate an in-flight request before starting a fresh load. This is important
+  // when the adult filter or provider switches are changed while a catalogue is loading.
+  LOAD_TOKEN++;busy=false;page=1;items=[];end=false;SEEN_TITLES=new Set();
+  $("#grid").innerHTML="";$("#shelves").innerHTML="";$("#spotlight").hidden=true;$("#more").hidden=true;load();
+}
+function enabledNativeProviders(){
+  let off=[];try{off=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
+  return [{k:"castle",n:"Castle"}].filter(p=>!off.includes(p.k));
+}
+
+let LOAD_TOKEN=0;
+async function load(){
+  if(busy||end)return;if(mode==="cat"&&!cur)return;busy=true;const tok=++LOAD_TOKEN;const g=$("#grid");
+  if(page===1){if(mode==="search")g.innerHTML='<div class="sk"></div>'.repeat(9);else $("#shelves").innerHTML='<div class="loading-row" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'}
+  try{
+    let jobs=[];
+    if(mode==="search"){
+      const term=$("#q").value.trim();
+      if(BLOCKED_SEARCH.test(term)){g.innerHTML='<div class="msg">Explicit adult searches are not supported.</div>';busy=false;$("#more").hidden=true;return}
+      const enabled=enabledNativeProviders();
+      if(!enabled.length){g.innerHTML='<div class="msg">Enable Castle in Settings → Stream providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
+      jobs=enabled.map(p=>nativeSearch(p.k,term));
+      const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
+      g.innerHTML="";let all=[];
+      for(let i=0;i<results.length;i++){const r=results[i];if(r.status==="fulfilled")all.push(...r.value);else PROV_ERR[enabled[i].k]=String(r.reason?.message||r.reason)}
+      const clean=dedupeCards(all);items=clean;draw(clean);if(!clean.length)g.innerHTML='<div class="msg">No results from enabled providers.'+esc(provWhy())+'</div>';
+      end=true;busy=false;$("#more").hidden=true;return;
+    }
+    // Browse the native Castle catalogue only.
+    const enabled=enabledNativeProviders();
+    if(cur.kind==="discover"||cur.kind==="movies"||cur.kind==="series"||cur.kind==="anime"){
+      jobs=enabled.map(p=>provCall("provCatalogue",p.k,cur.kind,page));
+    }
+    const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
+    $("#shelves").querySelectorAll(".loading-row").forEach(n=>n.remove());let added=false;
+    for(let ri=0;ri<results.length;ri++){const r=results[ri],provider=enabled[ri];if(r.status!=="fulfilled"||!r.value?.ok){if(provider)PROV_ERR[provider.k]=r.status==="rejected"?String(r.reason?.message||r.reason):String(r.value?.providerError||r.value?.error||"");continue}
+      PROV_ERR[provider.k]=String(r.value.providerError||"");
+      const sections=r.value.sections||[];
+      for(const sec of sections){if(sec.type==="BANNER")continue;
+        let list=(sec.items||[]).map(x=>providerCard(x,provider.k));
+        if(cur.kind==="movies")list=list.filter(x=>x.type==="movie");
+        if(cur.kind==="series")list=list.filter(x=>x.type==="series");
+        if(cur.kind==="anime")list=list.filter(x=>/anime|animation/i.test((x.genres||[]).join(" "))||/anime/i.test(sec.title||""));
+        const clean=dedupeCards(list);if(clean.length){added=true;items.push(...clean);draw(clean,`${sec.title||"Catalogue"} · ${provider.n}`)}
+      }
+    }
+    if(!added&&items.length===0){
+      const msg=!enabled.length?"Enable Castle in Settings → Stream providers.":
+        "No titles returned from enabled providers."+esc(provWhy());
+      $("#shelves").innerHTML=`<div class="msg">${msg}</div>`;end=true
+    }
+    if(page>=3)end=true;else page++;
+  }catch(err){if(tok!==LOAD_TOKEN)return;if(items.length===0){const message=`<div class="msg">Couldn't load provider catalogue.<br><small>${esc(err.message||"Unknown error")}</small><br><button onclick="reset()">Retry</button></div>`;if(mode==="search")g.innerHTML=message;else $("#shelves").innerHTML=message}}
+  if(tok!==LOAD_TOKEN)return;
+  busy=false;$("#more").hidden=end||!items.length;
+}
+
+function draw(arr,label){
+  if(mode==="search"){
+    const g=$("#grid");
+    const base=items.length-arr.length;
+    g.insertAdjacentHTML("beforeend",arr.map((x,i)=>`<div class="c" data-i="${base+i}"><div class="p" style="background-image:url('${esc(x.image)}')"></div><div class="t">${esc(x.title)}</div></div>`).join(""));
+    return;
+  }
+  if(items.length&&$("#spotlight").hidden){
+    const featured=items[0];
+    $("#spotlight").style.backgroundImage=`url('${esc(featured.background||featured.image)}')`;
+    $("#spot-title").textContent=featured.title;
+    $("#spot-sub").textContent=featured.description?featured.description.slice(0,120)+(featured.description.length>120?"…":""):"Featured pick";
+    $("#spotlight").hidden=false;
+    $("#spot-open").onclick=()=>openDet(featured);
+  }
+  const shelves=$("#shelves");
+  const groups=[arr.slice(0,20)];
+  groups.forEach((group,idx)=>{
+    const shelf=document.createElement("section");
+    shelf.className="shelf";
+    const heading=label||cur.title;
+    shelf.innerHTML=`<div class="shelf-head"><h2>${esc(heading)}</h2><span>${group.length} titles</span></div><div class="shelf-track"></div>`;
+    const track=shelf.querySelector(".shelf-track");
+    group.forEach(x=>{
+      const index=items.indexOf(x);
+      const card=document.createElement("article");
+      card.className="c shelf-card";
+      card.dataset.i=index;
+      const posterBox=document.createElement("div");
+      posterBox.className="p";
+      const img=document.createElement("img");
+      img.className="poster-img";
+      img.loading="lazy";
+      img.decoding="async";
+      img.alt=x.title;
+      img.src=x.image;
+      img.onerror=()=>{img.style.display="none";posterBox.style.backgroundImage=`url('${esc(x.image)}')`};
+      posterBox.appendChild(img);
+      const tEl=document.createElement("div");
+      tEl.className="t";
+      tEl.textContent=x.title;
+      card.append(posterBox,tEl);
+      track.appendChild(card);
+    });
+    shelves.appendChild(shelf);
+  });
+}
+
+$("#q").onkeydown=e=>{if(e.key==="Enter"){const v=$("#q").value.trim();e.target.blur();if(!v){mode="cat";tabs();reset();return}mode="search";tabs();reset()}};
+$("#more").onclick=load;
+document.addEventListener("click",e=>{
+  const c=e.target.closest(".shelf-card");
+  if(c)openDet(items[Number(c.dataset.i)]);
+});
+$("#grid").onclick=e=>{const c=e.target.closest(".c");if(c)openDet(items[c.dataset.i])};
+
+// ---- Provider-native detail view (Castle) ----
+async function openDet(it){
+  $("#det").classList.add("open");history.pushState({d:1},"");
+  $("#det").scrollTop=0;
+  $("#hero").style.backgroundImage=`url('${esc(it.background||it.image)}')`;
+  $("#dbody").innerHTML=`<h2>${esc(it.title)}</h2><p>Loading…</p>`;
+  try{
+    let m=null;
+    m={id:it.id,type:it.type,name:it.title,poster:it.image,background:it.background,genres:it.genres||[],description:it.description||"",releaseInfo:it.releaseInfo||"",videos:[]};
+    if(!m||!m.name)throw new Error("No detail data found");
+    if(!isAllowedTitle({...m,title:m.name||it.title},true)){
+      $("#det").classList.remove("open");
+      alert("This title contains explicit adult content and is not available.");
+      return;
+    }
+    const tStatus=await checkTitleStatus(m.name||it.title);
+    if(tStatus==="block"){
+      $("#det").classList.remove("open");
+      alert("This title contains explicit adult content and is not available.");
+      return;
+    }
+    if(tStatus==="mature"||needsAgeConfirm(m))it._mature=true;
+    renderDet(it,m);
+  }catch(e){$("#dbody").innerHTML=`<h2>${esc(it.title)}</h2><p>Couldn't load details.<br><small>${esc(e.message)}</small></p>`}
+}
+
+function extractTrailer(m){
+  const ts=Array.isArray(m.trailerStreams)?m.trailerStreams:[];
+  for(const s of ts){
+    if(s?.url)return {type:"url",val:s.url};
+    if(s?.ytId)return {type:"yt",val:s.ytId};
+  }
+  const tr=Array.isArray(m.trailers)?m.trailers:[];
+  for(const t of tr){
+    if(t?.source)return {type:"yt",val:t.source};
+  }
+  if(m.trailer?.youtube_id)return {type:"yt",val:m.trailer.youtube_id};
+  if(m.trailer?.url)return {type:"url",val:m.trailer.url};
+  return null;
+}
+function isUnreleased(m,year){
+  const rel=String(m.released||"").trim();
+  if(/^\d{4}-\d{2}-\d{2}/.test(rel)){
+    const ts=Date.parse(rel.slice(0,10));
+    if(!isNaN(ts)&&ts>Date.now())return rel.slice(0,10);
+  }
+  const y=Number(year);
+  if(y>new Date().getFullYear())return String(y);
+  return "";
+}
+async function resolveYouTubeStream(ytId){
+  const apis=[
+    "https://pipedapi.kavin.rocks/streams/"+encodeURIComponent(ytId),
+    "https://pipedapi.adminforge.de/streams/"+encodeURIComponent(ytId),
+    "https://pipedapi.nosebs.ru/streams/"+encodeURIComponent(ytId)
+  ];
+  for(const api of apis){
+    try{
+      const j=JSON.parse(await getFast(api,4000));
+      const out=[];
+      if(j.hls)out.push({url:j.hls,type:"m3u8",q:1080});
+      const muxed=(j.videoStreams||[]).filter(v=>v&&v.url&&v.videoOnly===false);
+      muxed.sort((a,b)=>(parseInt(b.quality)||0)-(parseInt(a.quality)||0));
+      for(const v of muxed){
+        out.push({url:v.url,type:"mp4",q:parseInt(v.quality)||720});
+      }
+      if(out.length)return out;
+    }catch(e){}
+  }
+  return null;
+}
+
+async function openTrailer(tr){
+  if(!tr)return;
+  if(tr.type==="url"){
+    if(window.Android&&Android.playNative){
+      Android.playNative(JSON.stringify({
+        title:D.title+" · Trailer",baseTitle:D.title,path:"",movie:true,
+        se:0,ep:0,epList:[],dubs:["Trailer"],dubVers:[],dub:0,startPos:0,
+        base:cfg.base,sources:[{url:tr.val,type:stype({url:tr.val}),q:720}],subs:[]
+      }));
+      return;
+    }
+    if(!$("#pl").classList.contains("open")){$("#pl").classList.add("open");history.pushState({p:1},"")}
+    $("#yt").src="";$("#yt").hidden=true;$("#ytbar").hidden=true;
+    $("#vid").hidden=false;$("#ui").style.display="";
+    SRC=[{url:tr.val,t:stype({url:tr.val}),q:720}];
+    setSrc(0);
+    return;
+  }
+
+  if(window.Android&&Android.playTrailer){
+    Android.playTrailer(tr.val,D.title+" · Trailer");
+    return;
+  }
+  const streams=await resolveYouTubeStream(tr.val);
+  if(streams&&streams.length){
+    if(!$("#pl").classList.contains("open")){$("#pl").classList.add("open");history.pushState({p:1},"")}
+    $("#yt").src="";$("#yt").hidden=true;$("#ytbar").hidden=true;
+    $("#vid").hidden=false;$("#ui").style.display="";
+    SRC=streams.map(s=>({url:s.url,t:s.type,q:s.q}));
+    setSrc(0);
+    return;
+  }
+  location.href="https://www.youtube.com/watch?v="+encodeURIComponent(tr.val);
+}
+
+function renderDet(it,m){
+  const tags=[].concat(m.genres||[]).map(s=>String(s).trim()).filter(Boolean);
+  if(m.background||m.poster)$("#hero").style.backgroundImage=`url('${esc(m.background||m.poster)}')`;
+  const vids=Array.isArray(m.videos)?m.videos:[];
+  const bySeason=new Map();
+  for(const v of vids){
+    const sNum=Number(v.season);
+    const eNum=Number(v.episode||v.number);
+    if(!(sNum>0&&eNum>0))continue;
+    if(!bySeason.has(sNum))bySeason.set(sNum,[]);
+    bySeason.get(sNum).push({episode:eNum,title:v.title||v.name||""});
+  }
+  const seasons=[...bySeason.entries()]
+    .sort((a,b)=>a[0]-b[0])
+    .map(([n,eps])=>{
+      const seenE=new Set();
+      const clean=eps.filter(e=>{if(seenE.has(e.episode))return false;seenE.add(e.episode);return true}).sort((a,b)=>a.episode-b.episode);
+      return {n,eps:clean};
+    });
+
+  const cleanTitle=(m.name||it.title).replace(/\s*\[.*?\]\s*$/,"");
+  const origTitle=String(m.originalTitle||m.original_title||m.originalName||m.original_name||"").trim();
+  const rawAlts=[cleanTitle,origTitle,...(Array.isArray(m.altTitles)?m.altTitles:[]),...(Array.isArray(it.altTitles)?it.altTitles:[]),...(Array.isArray(m.aliases)?m.aliases:[]),...(Array.isArray(m.akas)?m.akas:[])];
+  if(cleanTitle.includes(":"))rawAlts.push(cleanTitle.split(":")[0].trim());
+  const altSeen=new Set();
+  const altTitles=rawAlts.map(s=>String(s||"").replace(/\s*\[.*?\]\s*$/,"").trim()).filter(s=>s&&!altSeen.has(nrm(s))&&altSeen.add(nrm(s)));
+  const year=String(m.releaseInfo||it.releaseInfo||"").slice(0,4);
+  const unreleasedDate=isUnreleased(m,year);
+  const trailer=extractTrailer(m);
+  D={id:m.id||it.id,type:m.type||it.type,title:cleanTitle,origTitle,altTitles,year,seasons,se:0,ep:0,vers:[],v:0,mature:!!(it._mature||needsAgeConfirm(m)),unreleased:unreleasedDate,trailer,unavailable:false};
+  const meta=[year,m.country].filter(Boolean).join(" · ");
+  const stars=(m.cast||[]).filter(Boolean).slice(0,6).join(", ");
+
+  $("#dbody").innerHTML=`<h2>${esc(D.title)}</h2>${origTitle&&nrm(origTitle)!==nrm(D.title)?`<div style="color:var(--mu);font-size:13px;margin:-4px 0 6px">${esc(origTitle)}</div>`:""}
+    ${m.imdbRating?`<span class="rt">★ ${esc(m.imdbRating)}</span> `:""}<span style="color:var(--mu);font-size:13px">${esc(meta)}</span>
+    <div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>
+    <div style="display:flex;gap:10px;margin:14px 0 4px">
+      <button class="play" id="pb" style="margin:0;flex:1">${unreleasedDate?"⏳ Not Released Yet":"▶ Play"}</button>
+      <button class="play" id="tb" style="margin:0;flex:1;background:#211c12;color:var(--ac2);border:1px solid var(--line)" ${trailer?"":"hidden"}>${unreleasedDate?"🎬 Play Trailer":"🎬 Watch Trailer"}</button>
+      <button class="play" id="dlb" style="margin:0;flex:0 0 50px;padding:13px 0;background:#211c12;color:var(--ac2);border:1px solid var(--line)" title="Download" ${unreleasedDate?"hidden":""}>⬇</button>
+    </div>
+    <div id="pnote" style="font-size:12.5px;color:var(--ac2);margin:4px 0 8px">${unreleasedDate?"Not released yet ("+esc(unreleasedDate)+")":"Checking stream availability…"}</div>
+    <button class="sn" id="hideT" style="margin:8px 0">🚫 Hide this title</button>
+    <p>${esc(m.description||"No synopsis available.")}</p>
+    ${stars?`<h3>Cast</h3><p>${esc(stars)}</p>`:""}
+    ${seasons.length?`<h3>Episodes</h3><div id="sns">${seasons.map((s,i)=>`<button class="sn ${i?"":"on"}" data-i="${i}">Season ${s.n}</button>`).join("")}</div><div id="eps"></div>`:""}`;
+  $("#pb").onclick=()=>seasons.length?play(D.se,D.ep):play();
+  $("#tb").onclick=()=>openTrailer(D.trailer);
+  $("#dlb").onclick=()=>seasons.length?downloadEpisode(D.se,D.ep,it.image):downloadEpisode(0,0,it.image);
+  $("#hideT").onclick=()=>{HIDDEN.add(String(D.id));try{localStorage.setItem("hidden1",JSON.stringify([...HIDDEN]))}catch(e){}$("#det").classList.remove("open");reset()};
+  if(seasons.length){
+    const selectEp=(s,ep)=>{
+      D.se=s;D.ep=ep;
+      document.querySelectorAll("#eps .ep").forEach(b=>b.classList.toggle("on",+b.dataset.s===s&&+b.dataset.e===ep));
+      if(!D.unreleased&&!D.unavailable)$("#pb").textContent=`▶ Play S${String(s).padStart(2,"0")} E${String(ep).padStart(2,"0")}`;
+    };
+    const show=i=>{
+      const n=seasons[i].n;
+      $("#eps").innerHTML=seasons[i].eps.map(e=>`<button class="ep" data-s="${n}" data-e="${e.episode}">S${String(n).padStart(2,"0")} E${String(e.episode).padStart(2,"0")}</button>`).join("");
+      const first=seasons[i].eps[0];
+      if(first)selectEp(n,first.episode);
+    };
+    show(0);
+    $("#sns").onclick=e=>{const i=e.target.dataset.i;if(i==null)return;document.querySelectorAll("#sns .sn").forEach(b=>b.classList.toggle("on",b===e.target));show(i)};
+    $("#eps").onclick=e=>{const b=e.target.closest(".ep");if(b)selectEp(+b.dataset.s,+b.dataset.e)};
+  }
+
+
+  // Pre-check streaming-provider availability before opening the player
+  if(!unreleasedDate){
+    const curDetId=D.id;
+    (async()=>{
+      try{
+        const vers=await resolveProviderForTitle(D.title,D.year);
+        if(D.id!==curDetId)return;
+        if(!vers||!vers.length){
+          D.unavailable=true;
+          $("#pnote").textContent="Stream not available on provider."+provWhy();
+          $("#pb").textContent="Not Available";
+          return;
+        }
+        D.vers=vers;
+        const firstPerProv=[],restIdx=[];
+        const seenProv=new Set();
+        vers.forEach((x,idx)=>{if(!seenProv.has(x.provider)){seenProv.add(x.provider);firstPerProv.push(idx)}else restIdx.push(idx)});
+        const checkOrder=[...firstPerProv,...restIdx];
+        let okIdx=-1;
+        for(const idx of checkOrder){
+          const r=await requestPlay(vers[idx],true,D.se||0,D.ep||0);
+          if(D.id!==curDetId)return;
+          if(good(r)){okIdx=idx;break}
+        }
+        if(okIdx<0){
+          D.unavailable=true;
+          $("#pnote").textContent="Stream not available on provider."+provWhy();
+          $("#pb").textContent="Not Available";
+        }else{
+          D.v=okIdx;
+          $("#pnote").textContent="";
+        }
+      }catch(e){
+        if(D.id===curDetId)$("#pnote").textContent="";
+      }
+    })();
+  }
+}
+
+// ---- shared stream helpers (player / downloads) ----
+const loaded={};
+const loadJs=u=>loaded[u]||(loaded[u]=new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>no(new Error("Couldn't load player library"));document.head.appendChild(s)}));
+const sources=r=>[...(r?.data?.streams||[]),...(r?.data?.hls||[]),...(r?.data?.dash||[])].filter(x=>x&&x.url&&!x.vipLocked);
+const good=r=>r&&!r.noContent&&r.code===0&&r.data&&r.data.hasResource!==false&&sources(r).length>0;
+const qual=x=>Math.max(0,...String(x.resolutions||"").split(",").map(Number).filter(n=>[360,480,720,1080,2160].includes(n)));
+const stype=x=>{const f=String(x.format||"").toUpperCase(),u=String(x.url||"").split("?")[0].toLowerCase();if(f==="HLS"||f==="M3U8"||u.endsWith(".m3u8"))return"m3u8";if(f==="DASH"||f==="MPD"||u.endsWith(".mpd"))return"mpd";if(f==="SS"||u.endsWith(".ism")||u.includes(".ism/"))return"ism";return"mp4"};
+let hls=null,dash=null,SRC=[],cap=0,PB=null,CUR=0;
+
+
+
+// ---- streaming providers: Castle (native Kotlin, via the Android bridge) ----
+// Each provider is searched and resolved independently; one failing never affects the others.
+const PROVS=[{k:"castle",n:"Castle"}];
+const PROV_ERR={};
+const provWhy=()=>{const e=Object.entries(PROV_ERR).filter(([,v])=>v).slice(-2);return e.length?" "+e.map(([k,v])=>provLabel(k)+": "+v).join(" · "):""};
+function provCall(method,...args){
+  return new Promise((ok,no)=>{
+    if(!(window.Android&&typeof Android[method]==="function"))return no(new Error("provider bridge unavailable (Android app only)"));
+    const id=++NID;
+    const t=setTimeout(()=>{delete NP[id];no(new Error("timed out"))},40000);
+    NP[id]=(st,b)=>{clearTimeout(t);try{ok(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)))))}catch(e){no(e)}};
+    try{Android[method](id,...args)}catch(e){clearTimeout(t);delete NP[id];no(e)}
+  });
+}
+async function resolveProviderForTitle(title,year){
+  const isTv=(typeof D!=="undefined"&&D)?(D.type==="series"?1:D.type==="movie"?0:-1):-1;
+  const cache=(typeof D!=="undefined"&&D)?(D._provCache=D._provCache||{}):{};
+  const jobs=PROVS.filter(p=>!OFF.has(p.k)).map(async p=>{
+    if(cache[p.k])return cache[p.k];
+    try{
+      const r=await provCall("provSearch",p.k,String(title||""),String(year||""),isTv);
+      if(!r||!r.ok){PROV_ERR[p.k]=(r&&r.error)||"no response";return []}
+      const it=(r.items||[])[0];
+      if(!it){PROV_ERR[p.k]="";return []}
+      PROV_ERR[p.k]="";
+      const out=(it.langs&&it.langs.length?it.langs:[{id:"",name:"Original"}]).map(l=>({
+        provider:p.k,pname:p.n,pkey:p.k,lang:l.name||"Original",resId:l.id||"",
+        subjectId:it.id,detailPath:"",isTv:it.isTv?1:0,fallbackSubjectId:"",fallbackDetailPath:""
+      }));
+      cache[p.k]=out;return out;
+    }catch(e){PROV_ERR[p.k]=String(e&&e.message||e).slice(0,80);return []}
+  });
+  const all=(await Promise.all(jobs)).flat();
+  return all.length?all:null;
+}
+async function requestPlay(v,withEpisode,se,ep,isDl){
+  if(!v||!v.provider)return null;
+  if(v.provider.startsWith("stremio:"))return requestAddon(v,se,ep);
+  try{
+    const r=await provCall("provStreams",v.provider,String(v.subjectId||""),v.isTv?1:0,withEpisode?(se||1):1,withEpisode?(ep||1):1,String(v.resId||""));
+    if(!r||!r.ok){PROV_ERR[v.provider]=(r&&r.error)||"no response";return null}
+    PROV_ERR[v.provider]="";
+    const subs=(r.subs||[]).filter(c=>c&&c.url);
+    const streams=(r.streams||[]).map(s=>({...s,langs:s.langs||v.lang||"",subtitles:subs,_caps:subs}));
+    return {code:0,data:{hasResource:true,streams}};
+  }catch(e){PROV_ERR[v.provider]=String(e&&e.message||e).slice(0,80);return null}
+}
+const nativeSrcMeta=x=>({name:x.name||"",file:x.file||"",provider:(PB&&PB.pname)||"",langs:x.langs||"",size:x.size||"",tags:x.tags||"",ext:x.ext||""});
+
+let LASTPLAY={};
+window.__switchDub=(i,pos)=>{D.v=i;window.__resumeAt=pos||0;play(LASTPLAY.se,LASTPLAY.ep)};
+
+// In-player provider / dub switch: the native player asks for the streams of another provider version
+// and keeps playing meanwhile. Answers through Android.deliverPlayerSwitch(token, json).
+window.__playerSwitch=async(token,idx,se,ep)=>{
+  const send=o=>{try{Android.deliverPlayerSwitch(token,JSON.stringify(o))}catch(e){}};
+  try{
+    const v=D&&D.vers&&D.vers[idx];
+    if(!v){send({ok:false,error:"that provider is no longer in the list"});return}
+    const withT=pr=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error("the provider didn't answer within 30 seconds")),30000))]);
+    se=se||0;ep=ep||0;
+    let r=await withT(requestPlay(v,true,se,ep));
+    if(!good(r)&&v.fallbackSubjectId)r=await withT(requestPlay({provider:v.provider,subjectId:v.fallbackSubjectId,detailPath:v.fallbackDetailPath||v.detailPath},true,se,ep));
+    if(!good(r))r=await withT(requestPlay(v,false,se,ep));
+    if(!good(r)){
+      send({ok:false,error:r&&r.data&&r.data.limited?"the provider is rate-limiting right now":"the provider returned no streams for this title"});
+      return;
+    }
+    PB=v;D.v=idx;
+    const list=sources(r).map(x=>({...x,q:qual(x),t:stype(x)})).sort((a,b)=>(b.q-a.q)||((a.t==="mpd")-(b.t==="mpd")));
+    let subs=[];
+    try{const caps=await withT(getCaps(list[0]));subs=(caps||[]).map(c=>({url:c.url,lang:c.lan||"und",label:c.lanName||c.lan||"Subtitle"}))}catch(e){}
+    send({ok:true,dub:idx,sources:list.map(x=>({url:x.url,type:x.t,q:x.q,headers:x.headers||{},...nativeSrcMeta(x)})),subs});
+  }catch(e){send({ok:false,error:String(e&&e.message||e).slice(0,160)})}
+};
+
+async function play(se,ep){
+  if(D.unreleased){
+    alert(`"${D.title}" has not been released yet (${D.unreleased}).`);
+    return;
+  }
+  if(D.unavailable){
+    alert(`Stream is not available for "${D.title}".`);
+    return;
+  }
+  if(STRICT&&D.mature&&!window.__resumeAt){
+    if(!confirm(`18+ / Mature Content Warning\n\n"${D.title}" is rated 18+ / Mature. Do you want to continue playing?`))return;
+    if(PIN&&!askPin())return;
+  }
+  LASTPLAY={se,ep};
+  RK="pos:"+(D.title||"")+(se?":"+se+":"+ep:"");
+  $("#sheet").classList.remove("open");V.playbackRate=1;$("#spd").textContent="1×";showUI();
+  const NATIVE=!!(window.Android&&Android.playNative);
+  const ensurePl=()=>{if(!$("#pl").classList.contains("open")){$("#pl").classList.add("open");history.pushState({p:1},"")}};
+  let toastEl=null;
+  if(NATIVE){
+    // A resolve that never finishes must not block the user forever: after 30s a new tap takes over.
+    if(window.__loadingStream&&Date.now()-(window.__loadingSince||0)<30000)return;
+    window.__loadingStream=true;window.__loadingSince=Date.now();
+    toastEl=document.createElement("div");toastEl.textContent="Finding stream on provider…";
+    toastEl.style.cssText="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#14120d;color:#e8c872;border:1px solid #6b5a2a;padding:10px 18px;border-radius:999px;z-index:99999;font:600 14px system-ui";
+    document.body.appendChild(toastEl);
+  }else ensurePl();
+  const done=()=>{window.__loadingStream=false;if(toastEl){toastEl.remove();toastEl=null}};
+  $("#pt").textContent=D.title+(se?` · S${se} E${ep}`:"");
+  $("#srcs").innerHTML="";$("#sub").hidden=true;LOG=[];$("#pst").textContent="Loading streams…";
+
+  try{
+    if(!D.vers||!D.vers.length){
+      const vers=await resolveProviderForTitle(D.title,D.year);
+      if(!vers||!vers.length){
+        done();
+        alert("This title isn't available on the streaming provider."+provWhy());
+        return;
+      }
+      D.vers=vers;
+      D.v=0;
+    }
+    const v=D.vers[D.v||0];PB=v;
+    let r=await requestPlay(v,true,se,ep);
+    if(!good(r)&&v?.fallbackSubjectId){
+      r=await requestPlay({provider:v.provider,subjectId:v.fallbackSubjectId,detailPath:v.fallbackDetailPath||v.detailPath},true,se,ep);
+    }
+    if(!good(r)&&D.vers[0]!==v){
+      r=await requestPlay(D.vers[0],true,se,ep);
+      if(!good(r)&&D.vers[0]?.fallbackSubjectId)
+        r=await requestPlay({provider:D.vers[0].provider,subjectId:D.vers[0].fallbackSubjectId,detailPath:D.vers[0].fallbackDetailPath||D.vers[0].detailPath},true,se,ep);
+    }
+    if(!good(r)){
+      r=await requestPlay(v,false,se,ep);
+    }
+    if(!good(r)){
+      const seenP=new Set([v]);
+      const others=D.vers.filter(x=>x!==v);
+      // Try first entry of each other provider first, then remaining entries
+      others.sort((a,b)=>(a.provider===v.provider)-(b.provider===v.provider));
+      for(const cand of others){
+        if(seenP.has(cand))continue;
+        seenP.add(cand);
+        const r2=await requestPlay(cand,true,se,ep);
+        if(good(r2)){r=r2;PB=cand;D.v=D.vers.indexOf(cand);break}
+      }
+    }
+    if(!good(r)){
+      done();
+      D.unavailable=true;
+      if($("#pnote"))$("#pnote").textContent=r?.data?.limited?"Provider is rate-limiting right now. Try again later.":"Stream not available on provider for this title.";
+      if($("#pb"))$("#pb").textContent="Not Available";
+      alert(r?.data?.limited?"Provider is limiting playback for this session. Try again later.":"Stream not available for this title.");
+      return;
+    }
+    SRC=sources(r).map(x=>({...x,q:qual(x),t:stype(x)})).sort((a,b)=>(b.q-a.q)||((a.t==="mpd")-(b.t==="mpd")));
+    $("#srcs").innerHTML=SRC.map((x,i)=>`<button class="sn" data-i="${i}">${x.name?esc(x.name)+" · ":""}${x.q?x.q+"p":""} ${x.t.toUpperCase()}</button>`).join("");
+    if(window.Android&&Android.playNative){
+      let subs=[];
+      try{const caps=await getCaps(SRC[0]);subs=caps.map(c=>({url:c.url,lang:c.lan||"und",label:c.lanName||c.lan||"Subtitle"}))}catch(e){}
+      const epList=(D.seasons||[]).flatMap(s=>s.eps.map(e=>({se:s.n,ep:e.episode})));
+      Android.playNative(JSON.stringify({title:$("#pt").textContent,baseTitle:D.title,path:v.detailPath,movie:!se,se:se||0,ep:ep||0,epList,dubs:(D.vers||[]).map(b=>b.lang||"Original"),dubVers:D.vers||[],dub:D.v||0,startPos:window.__resumeAt||0,base:cfg.base,sources:SRC.map(x=>({url:x.url,type:x.t,q:x.q,headers:x.headers||{},...nativeSrcMeta(x)})),subs}));
+      window.__resumeAt=0;done();return;
+    }
+    ensurePl();setSrc(0);
+  }catch(e){
+    done();ensurePl();
+    $("#pst").textContent=e.message||"Unable to load streams.";
+    $("#sheet").classList.add("open");
+  }
+}
+
+let ATT=0;
+function mediaCandidates(url){
+  const enc=encodeURIComponent(url),c=[];
+  if(cfg.mp)c.push(cfg.mp.replace("{url}",enc));
+  c.push(url);
+  if(!cfg.mp&&cfg.proxy)c.push(cfg.proxy.replace("{url}",enc));
+  return c;
+}
+function nextAttempt(why){
+  const x=SRC[CUR];if(!x)return false;
+  const c=mediaCandidates(x.url);
+  if(ATT+1>=c.length){
+    $("#pst").textContent=why+" — couldn\u2019t play this stream.";
+    $("#sheet").classList.add("open");return false;
+  }
+  setSrc(CUR,ATT+1);return true;
+}
+async function setSrc(i,att=0){
+  const x=SRC[i],vd=$("#vid");CUR=i;ATT=att;
+  const U=mediaCandidates(x.url)[att];
+  document.querySelectorAll("#srcs .sn").forEach((b,k)=>b.classList.toggle("on",k===i));
+  $("#pst").textContent="Playing "+(x.q?x.q+"p ":"")+x.t.toUpperCase()+(att?" (route "+(att+1)+")":"");
+  try{
+    if(hls){hls.destroy();hls=null}if(dash){dash.reset();dash=null}
+    vd.removeAttribute("src");vd.querySelectorAll("track").forEach(t=>t.remove());
+    if(x.t==="m3u8"){
+      if(!window.Hls&&!vd.canPlayType("application/vnd.apple.mpegurl"))await loadJs("https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js");
+      if(window.Hls&&Hls.isSupported()){
+        hls=new Hls();
+        hls.on(Hls.Events.ERROR,(_,d)=>{if(d.fatal){
+          const why="Stream error: "+d.type+" / "+d.details+(d.response?" (HTTP "+d.response.code+")":"");
+          $("#pst").textContent=why;nextAttempt(why)}});
+        hls.loadSource(U);hls.attachMedia(vd);
+      }else vd.src=U;
+    }else if(x.t==="mpd"){
+      await loadJs("https://cdnjs.cloudflare.com/ajax/libs/dashjs/4.7.4/dash.all.min.js");
+      dash=dashjs.MediaPlayer().create();
+      dash.on("error",e=>nextAttempt("DASH error"));
+      dash.initialize(vd,U,true);
+    }else vd.src=U;
+    vd.play().catch(()=>{});
+    if(att===0)loadCaps(x);
+  }catch(e){$("#pst").textContent=e.message;nextAttempt(e.message)}
+}
+async function loadCaps(x){
+  const my=++cap,sel=$("#sub"),vd=$("#vid");
+  sel.hidden=true;
+  $("#nosub").hidden=false;
+  if(!x.id||!x.format||!PB)return;
+  try{
+    const caps=await getCaps(x);
+    const out=await Promise.all(caps.map(async c=>{
+      try{let t=(await get(c.url)).replace(/\r/g,"");
+        if(!/^\uFEFF?WEBVTT/.test(t))t="WEBVTT\n\n"+t.replace(/(\d+:\d+:\d+),(\d+)/g,"$1.$2");
+        return{c,u:URL.createObjectURL(new Blob([t],{type:"text/vtt"}))}}catch(e){return null}
+    }));
+    if(my!==cap)return;
+    const ok=out.filter(Boolean);if(!ok.length)return;
+    ok.forEach((o,i)=>{const t=document.createElement("track");t.kind="subtitles";t.label=o.c.lanName||o.c.lan||"Sub "+(i+1);t.srclang=o.c.lan||"und";t.src=o.u;vd.appendChild(t)});
+    sel.innerHTML='<option value="-1">Subtitles: Off</option>'+ok.map((o,i)=>`<option value="${i}">${esc(o.c.lanName||o.c.lan||"Sub "+(i+1))}</option>`).join("");
+    sel.hidden=false;$("#nosub").hidden=true;
+    const en=ok.findIndex(o=>/^en/i.test(o.c.lan||""));
+    sel.value=String(en);applySub();
+  }catch(e){}
+}
+function applySub(){const v=+$("#sub").value,tr=$("#vid").textTracks;for(let i=0;i<tr.length;i++)tr[i].mode=i===v?"showing":"disabled"}
+$("#sub").onchange=applySub;
+$("#srcs").onclick=e=>{const i=e.target.dataset.i;if(i!=null)setSrc(+i);};
+$("#vid").onerror=()=>{const e=$("#vid").error;const why="Video error"+(e?" (code "+e.code+")":"");$("#pst").textContent=why;nextAttempt(why)};
+function stopPl(){
+  try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
+  $("#sheet").classList.remove("open");clearTimeout(hideT);
+  $("#yt").src="";$("#yt").hidden=true;$("#ytbar").hidden=true;
+  $("#vid").hidden=false;$("#ui").style.display="";
+  const vd=$("#vid");savePos();vd.pause();if(hls){hls.destroy();hls=null}if(dash){dash.reset();dash=null}
+  vd.removeAttribute("src");vd.load();cap++;$("#pl").classList.remove("open");
+}
+$("#pc").onclick=()=>history.back();
+$("#ytc").onclick=()=>history.back();
+$("#back").onclick=()=>history.back();
+onpopstate=()=>{if(DL_SKIP){DL_SKIP=false;return}if($("#dlModal").classList.contains("open")){dlClose(true);return}if($("#pl").classList.contains("open"))stopPl();else $("#det").classList.remove("open")};
+
+const FS_P={};let FS_ID=0;
+window.__fsize=(id,sz)=>{const cb=FS_P[id];delete FS_P[id];if(cb)cb(sz)};
+function probeFileSize(url,headers){
+  if(window.Android&&Android.getFileSize){
+    return new Promise(ok=>{
+      const id=++FS_ID;
+      const t=setTimeout(()=>{delete FS_P[id];ok(-1)},6000);
+      FS_P[id]=sz=>{clearTimeout(t);ok(sz)};
+      Android.getFileSize(id,url,cfg.base,JSON.stringify(headers||{}));
+    });
+  }
+  return Promise.resolve(-1);
+}
+function fmtBytes(b){
+  if(!b||b<=0)return "";
+  if(b>=1073741824)return (b/1073741824).toFixed(2)+" GB";
+  if(b>=1048576)return (b/1048576).toFixed(1)+" MB";
+  return Math.round(b/1024)+" KB";
+}
+function fmtSpeed(bps){
+  if(!bps||bps<=0)return "";
+  if(bps>=1048576)return (bps/1048576).toFixed(1)+" MB/s";
+  return Math.round(bps/1024)+" KB/s";
+}
+
+// ===================================================================
+//  Premium download sheet (black & gold) + download manager
+//  Uses the existing provider engine untouched: requestPlay(), getCaps(),
+//  resolveProviderForTitle(), sources(), qual(), stype(), good().
+// ===================================================================
+function uhdToast(msg,isErr,ms){
+  const t=document.createElement("div");t.className="uhd-toast"+(isErr?" err":"");t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),ms||3200);return t;
+}
+function uhdConfirm(msg,okLabel){
+  return new Promise(res=>{
+    const w=document.createElement("div");w.id="uhdConfirm";
+    w.innerHTML=`<div class="cbox" role="alertdialog" aria-modal="true"><p>${esc(msg)}</p><div class="cb"><button data-k="0">Keep</button><button class="go" data-k="1">${esc(okLabel||"Confirm")}</button></div></div>`;
+    w.onclick=e=>{const b=e.target.closest("button");if(b||e.target===w){w.remove();res(!!b&&b.dataset.k==="1")}};
+    document.body.appendChild(w);
+  });
+}
+
+// ---------- download manager ----------
+const dlBase=p=>{let s=String(p||"");try{s=decodeURIComponent(s)}catch(e){}return s.split(/[\\/]/).filter(Boolean).pop()||""};
+const dlEta=s=>{if(!isFinite(s)||s<=0)return "";if(s>=3600)return Math.floor(s/3600)+"h "+Math.round((s%3600)/60)+"m left";if(s>=60)return Math.round(s/60)+" min left";return Math.round(s)+" s left"};
+let DL_TIMER=null;
+function renderDownloads(){
+  const el=$("#dlList");
+  let list=[];
+  if(window.Android&&Android.getDownloadsJson){
+    try{list=JSON.parse(Android.getDownloadsJson())}catch(e){
+      el.innerHTML='<div class="dls-note err">Couldn\'t read the download list from the app ('+esc(e.message||e)+').</div>';return;
+    }
+  }
+  if(!list.length){
+    el.innerHTML='<div class="dls-note">No downloads yet.<br>Open any movie or episode and tap ⬇ to save it into its own folder in Download/UHD Stream.</div>';
+    return;
+  }
+  el.innerHTML=list.map(d=>{
+    const st=d.status,known=d.totalBytes>0;
+    const pct=known?Math.min(100,Math.floor((d.bytesDone*100)/d.totalBytes)):(st==="completed"?100:0);
+    const active=st==="downloading"||st==="queued";
+    const indet=st==="downloading"&&!known;
+    const stTxt=st==="completed"?"Completed":st==="paused"?"Paused":st==="queued"?"Queued":st==="error"?"Failed":"Downloading";
+    const stCls=st==="completed"?"ok":st==="error"?"bad":"g";
+    const saved=dlBase(d.filePath)||((d.title||"video")+"."+(d.ext||"mp4"));
+    const fileLine=d.srcFile&&d.srcFile!==saved?`${esc(d.srcFile)}<br>Saved as ${esc(saved)}`:esc(saved);
+    const sizeTxt=known?`<b>${fmtBytes(d.bytesDone)||"0 KB"}</b> of ${fmtBytes(d.totalBytes)}`:(d.bytesDone>0?`<b>${fmtBytes(d.bytesDone)}</b> · total size unknown`:"Waiting for data…");
+    const sp=st==="downloading"&&d.speedBps>0?fmtSpeed(d.speedBps):"";
+    const eta=st==="downloading"&&known&&d.speedBps>0?dlEta((d.totalBytes-d.bytesDone)/d.speedBps):"";
+    const pctTxt=known?pct+"%":(st==="completed"?"100%":"");
+    const tags=[`<span class="${stCls}">${stTxt}</span>`,d.provider?`<span class="g">${esc(d.provider)}</span>`:"",d.quality?`<span>${d.quality}p</span>`:"",`<span>${esc(String(d.ext||"mp4").toUpperCase())}</span>`,d.dub?`<span>${esc(d.dub)}</span>`:""].join("");
+    let msg="";
+    if(st==="error")msg=`<div class="dl-err"><b>Download failed:</b> ${esc(d.error||"The app didn't report a reason. Tap Retry to try again.")}</div>`;
+    else if(d.error)msg=`<div class="dl-err warn">${esc(d.error)}</div>`;
+    const btns=[];
+    if(st==="completed")btns.push(`<button class="pri" data-play="${esc(d.id)}" data-path="${esc(d.filePath)}" data-title="${esc(d.title)}" data-q="${d.quality||720}">Play</button>`,`<button class="dng" data-del="${esc(d.id)}" data-lbl="Delete">Delete</button>`);
+    else if(st==="error")btns.push(`<button class="pri" data-resume="${esc(d.id)}">Retry</button>`,`<button class="dng" data-del="${esc(d.id)}" data-lbl="Remove">Remove</button>`);
+    else if(active)btns.push(`<button data-pause="${esc(d.id)}">Pause</button>`,`<button class="dng" data-del="${esc(d.id)}" data-lbl="Cancel download">Cancel</button>`);
+    else btns.push(`<button class="pri" data-resume="${esc(d.id)}">Resume</button>`,`<button class="dng" data-del="${esc(d.id)}" data-lbl="Cancel download">Cancel</button>`);
+    return `<div class="dl-card${st==="error"?" err":""}">
+      ${d.poster?`<img src="${esc(d.poster)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'dl-ph',textContent:'⬇'}))">`:'<div class="dl-ph">⬇</div>'}
+      <div class="dl-info">
+        <b>${esc(d.title)}</b>
+        <div class="dl-file">${fileLine}</div>
+        <div class="dl-tags">${tags}</div>
+        ${st!=="completed"?`<div class="dl-pbar${indet?" indet":""}${st==="paused"?" paused":""}" role="progressbar" ${known?`aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"`:""}><i style="${indet?"":"width:"+pct+"%"}"></i></div>`:""}
+        <div class="dl-stat"><span>${sizeTxt}</span><span>${[pctTxt,sp,eta].filter(Boolean).join(" · ")}</span></div>
+        ${msg}
+        <div class="dl-acts">${btns.join("")}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+$("#dlList").onclick=async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.pause&&window.Android?.pauseDownload){Android.pauseDownload(b.dataset.pause);renderDownloads()}
+  else if(b.dataset.resume&&window.Android?.resumeDownload){Android.resumeDownload(b.dataset.resume);renderDownloads()}
+  else if(b.dataset.del&&window.Android?.deleteDownload){
+    const lbl=b.dataset.lbl||"Delete";
+    const ok=await uhdConfirm(lbl==="Remove"?"Remove this failed download and any partial file?":"Delete this download and its file from your device?",lbl==="Cancel download"?"Cancel it":lbl);
+    if(ok){Android.deleteDownload(b.dataset.del);renderDownloads()}
+  }else if(b.dataset.play){
+    const fp=b.dataset.path,t=b.dataset.title,q=+(b.dataset.q||720);
+    const localUri=(fp.startsWith("file://")||fp.startsWith("content://"))?fp:("file://"+fp);
+    if(window.Android&&Android.playNative){
+      Android.playNative(JSON.stringify({title:t,baseTitle:t,path:"",movie:true,se:0,ep:0,epList:[],dubs:["Downloaded"],dubVers:[],dub:0,startPos:0,base:cfg.base,sources:[{url:localUri,type:"mp4",q}],subs:[]}));
+    }
+  }
+};
+
+// ---------- download selection sheet ----------
+// requestPlay() / getCaps() / resolveProviderForTitle() are untouched. DLN below only READS whatever a
+// provider returned and converts it into one common record, so no provider (Castle included) is the template.
+var DL_DIAG=window.__DL_DIAG=window.__DL_DIAG||[];
+var DLN=(function(){
+  const HTTP=/^https?:\/\//i;
+  const first=(o,keys)=>{if(!o||typeof o!=="object")return undefined;for(const k of keys){const v=o[k];if(v!=null&&v!==""&&!(Array.isArray(v)&&!v.length))return v}return undefined};
+  const str=v=>(v==null||typeof v==="object")?"":String(v).replace(/\s+/g," ").trim();
+  const absu=u=>{u=str(u);return u.startsWith("//")?"https:"+u:u};
+  const URL_KEYS=["url","link","src","source","resourceLink","videoUrl","video_url","streamUrl","stream_url","playUrl","play_url","downloadUrl","download_url","uri","href","file","path"];
+  const LIST_KEYS=["streams","hls","dash","sources","list","links","urls","files","videos","qualities","variants","results","items","playlist"];
+  const SIZE_KEYS=["size","fileSize","filesize","file_size","videoSize","video_size","contentLength","content_length","bytes"];
+  const LOCK_KEYS=["vipLocked","locked","isLocked","requiresVip","vipOnly","permissionDenied"];
+  const SUB_KEYS=["subs","subtitles","subtitle","subtitleList","subtitle_list","subtitleTracks","captions","caption","textTracks","text_tracks","tracks"];
+  const SUB_ONE=["subtitleUrl","subtitle_url","srtUrl","vttUrl","srt","vtt"];
+
+  // ---- diagnostics: structure only (key names, types, lengths) — never URL values or tokens ----
+  function shape(o,d){
+    d=d==null?3:d;
+    if(o==null)return String(o);
+    if(Array.isArray(o))return o.length?"["+o.length+"× "+(d>0?shape(o[0],d-1):"…")+"]":"[]";
+    if(typeof o==="object"){if(d<=0)return "{…}";const ks=Object.keys(o);return "{"+ks.slice(0,24).map(k=>k+":"+shape(o[k],d-1)).join(", ")+(ks.length>24?", …+"+(ks.length-24):"")+"}"}
+    return typeof o==="string"?"str("+o.length+")":typeof o;
+  }
+  function diag(pid,stage,msg,data){
+    const sh=data===undefined?"":(typeof data==="string"?data:shape(data));
+    DL_DIAG.push({t:Date.now(),pid:String(pid),stage,msg,shape:sh});if(DL_DIAG.length>400)DL_DIAG.shift();
+    const line="[UHD-DL]["+pid+"]["+stage+"] "+msg+(sh?" :: "+sh:"");
+    try{console.warn(line)}catch(_){}
+    try{if(Array.isArray(LOG))LOG.push(line)}catch(_){}
+  }
+  function dump(n){return DL_DIAG.slice(-(n||80)).map(d=>new Date(d.t).toISOString().slice(11,19)+" ["+d.pid+"] "+d.stage+": "+d.msg+(d.shape?" :: "+d.shape:"")).join("\n")}
+  // Keeps provider-specific data without keeping huge payloads
+  function trim(o,d){
+    d=d==null?4:d;
+    if(o==null||typeof o!=="object")return typeof o==="string"&&o.length>400?o.slice(0,400):o;
+    if(d<=0)return undefined;
+    if(Array.isArray(o))return o.slice(0,30).map(x=>trim(x,d-1)).filter(x=>x!==undefined);
+    const r={};Object.keys(o).slice(0,40).forEach(k=>{const v=trim(o[k],d-1);if(v!==undefined)r[k]=v});return r;
+  }
+
+  // ---- provider identity ----
+  const PN={};
+  const nameOf=v=>!v?"Provider":(v.pname||PN[v.provider]||(v.provider?v.provider[0].toUpperCase()+v.provider.slice(1):"Provider"));
+  const idOf=v=>!v?"?":(v.provider||"?");
+  function langOf(v){
+    let l=String(v&&v.lang||"").trim();if(!l)return "";
+    return /^(unknown|und|n\/a)$/i.test(l)?"":l;
+  }
+  // The engine keeps one "last error" string per provider; only use it if it belongs to this provider.
+  function lastErr(v){
+    return "";
+  }
+
+  // ---- field readers (tolerate different property names) ----
+  const snap=n=>{n=+n;if(!(n>=140&&n<=4400))return 0;return n>=2000?2160:n>=1300?1440:n>=1000?1080:n>=650?720:n>=500?576:n>=420?480:n>=300?360:n>=200?240:144};
+  const fromWH=(w,h)=>w>=3400||h>=2000?2160:w>=2400||h>=1300?1440:w>=1800||h>=1000?1080:w>=1200||h>=680?720:w>=700||h>=460?480:h>=300?360:h;
+  function heightOf(){
+    for(let i=0;i<arguments.length;i++){
+      const t=arguments[i];if(t==null||t==="")continue;
+      if(typeof t==="number"){const n=snap(t);if(n)return n;continue}
+      if(typeof t==="object")continue;
+      const s=String(t);
+      if(/^[\d\s,;|\/]+$/.test(s)){const m=Math.max(0,...s.split(/[\s,;|\/]+/).map(snap));if(m)return m;continue}
+      let m=/(\d{3,4})\s*[x×]\s*(\d{3,4})/i.exec(s);if(m)return fromWH(+m[1],+m[2]);
+      m=/(?<![0-9])(4320|2160|1440|1080|720|576|540|480|360|240)\s*[pi](?![a-z0-9])/i.exec(s);if(m)return +m[1];
+      if(/(?<![a-z0-9])(4k|uhd)(?![a-z0-9])/i.test(s))return 2160;
+      m=/(?<![0-9])(2160|1440|1080|720|480|360)(?![0-9])/.exec(s);if(m)return +m[1];
+    }
+    return 0;
+  }
+  const qLabel=h=>h>=4320?"4320p · 8K":h>=2160?"2160p · 4K UHD":h>=1440?"1440p · QHD":h>=1080?"1080p · Full HD":h>=720?"720p · HD":h>=480?"480p · SD":h>0?h+"p":"";
+  function sizeOf(o){
+    const v=first(o,SIZE_KEYS);if(v==null)return {bytes:0,text:""};
+    if(typeof v==="number"||/^\d+$/.test(String(v)))return {bytes:+v>0?+v:0,text:""};
+    const s=str(v),m=/(\d+(?:[.,]\d+)?)\s*(TB|GB|MB|KB|GiB|MiB|KiB)/i.exec(s);
+    if(!m)return {bytes:0,text:""};
+    const u=m[2].toUpperCase().replace("IB","B"),n=parseFloat(m[1].replace(",","."));
+    return {bytes:Math.round(n*({KB:1024,MB:1048576,GB:1073741824,TB:1099511627776}[u])),text:m[1]+" "+u};
+  }
+  const VEXT=/^(mkv|mp4|m4v|webm|avi|mov|ts|flv|wmv|mpg|mpeg|3gp)$/i;
+  const extFrom=s=>{const m=/\.([a-z0-9]{2,5})(?:$|[?#])/i.exec(String(s||""));return m?m[1].toLowerCase():""};
+  function extOf(x,file,url){
+    let e=x.extGuessed?"":str(first(x,["ext","extension","fileType","file_type"])).replace(/^\./,"").toLowerCase();
+    if(VEXT.test(e))return e;
+    e=extFrom(file);if(VEXT.test(e))return e;
+    let p="";try{p=new URL(url).pathname}catch(_){}
+    e=extFrom(p);if(VEXT.test(e))return e;
+    const f=str(first(x,["container","format","mimeType","mime","type"])).toLowerCase();
+    if(/matroska|mkv/.test(f))return "mkv";if(/mp4/.test(f))return "mp4";if(/webm/.test(f))return "webm";if(/quicktime/.test(f))return "mov";
+    return "";
+  }
+  function kindOf(x,url){
+    const f=str(first(x,["format","type","mimeType","mime","protocol"])).toLowerCase(),u=url.split("?")[0].split("#")[0].toLowerCase();
+    if(x._kind==="hls"||/hls|m3u8|mpegurl/.test(f)||u.endsWith(".m3u8"))return "hls";
+    if(x._kind==="dash"||/dash|mpd/.test(f)||u.endsWith(".mpd"))return "dash";
+    if(f==="ss"||/smooth/.test(f)||u.endsWith(".ism")||u.includes(".ism/"))return "ism";
+    return "file";
+  }
+  function fileFromUrl(u){
+    try{
+      const a=new URL(u),cd=/filename\*?=(?:UTF-8'')?["']?([^"';&]+)/i.exec(a.searchParams.get("response-content-disposition")||"");
+      let s=cd?cd[1]:(a.searchParams.get("filename")||a.searchParams.get("fn")||a.pathname.split("/").filter(Boolean).pop()||"");
+      s=decodeURIComponent(s);return /\.[a-z0-9]{2,5}$/i.test(s)?s:"";
+    }catch(_){return ""}
+  }
+  const VT=[[/dolby[\s._-]?vision|(?<![a-z])(dv|dovi)(?![a-z])/i,"Dolby Vision"],[/hdr10\+|hdr10plus/i,"HDR10+"],[/(?<![a-z])hdr(10)?(?![a-z+])/i,"HDR"],[/imax/i,"IMAX"],[/remux/i,"REMUX"],[/blu-?ray|bdrip|brrip/i,"BluRay"],[/web-?dl/i,"WEB-DL"],[/webrip/i,"WEBRip"],[/10[\s._-]?bit/i,"10-bit"],[/hevc|x\.?265|h\.?265/i,"HEVC"],[/x\.?264|h\.?264|(?<![a-z])avc(?![a-z])/i,"H.264"],[/(?<![a-z])av1(?![a-z0-9])/i,"AV1"]];
+  const AT=[[/atmos/i,"Dolby Atmos"],[/ddp|dd\+|e-?ac-?3/i,"Dolby Digital+"],[/(?<![a-z])dd[\s._]?[257]\.[01]|(?<![a-z])ac-?3(?![a-z])/i,"Dolby Digital"],[/truehd/i,"TrueHD"],[/dts[\s._-]?(hd|x)|(?<![a-z])dts(?![a-z])/i,"DTS"],[/(?<![a-z])aac(?![a-z])/i,"AAC"],[/flac/i,"FLAC"],[/(?<![a-z])opus(?![a-z])/i,"Opus"]];
+  const LANGS=["Hindi","English","Tamil","Telugu","Malayalam","Kannada","Bengali","Punjabi","Marathi","Gujarati","Urdu","Korean","Japanese","Chinese","Spanish","French","German","Russian","Italian","Thai","Turkish","Arabic","Portuguese","Indonesian"];
+  function infoFromName(text){
+    const t=String(text||""),video=[],audio=[],langs=[];
+    VT.forEach(([re,l])=>{if(re.test(t)&&!video.includes(l))video.push(l)});
+    AT.forEach(([re,l])=>{if(re.test(t)&&!audio.includes(l))audio.push(l)});
+    const ch=/(?<![0-9])(7\.1|5\.1|2\.0)(?![0-9])/.exec(t);if(ch)audio.push(ch[1]+" ch");
+    LANGS.forEach(l=>{if(new RegExp("(?<![a-z])"+l+"(?![a-z])","i").test(t))langs.push(l)});
+    if(/dual[\s._-]?audio/i.test(t))langs.push("Dual Audio");if(/multi[\s._-]?audio/i.test(t))langs.push("Multi Audio");
+    return {video,audio,langs};
+  }
+  const AUD_TAG=/^(Dolby Atmos|Dolby Digital\+?|TrueHD|DTS|AAC|FLAC|Opus|[257]\.[01] ch)$/;
+  function audioOf(x){
+    const out=[],add=v=>{const s=str(v);if(s&&!/^(und|unknown|n\/a|none|null)$/i.test(s)&&!out.some(o=>o.toLowerCase()===s.toLowerCase()))out.push(s)};
+    const walk=v=>{if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==="object")add(first(v,["language","lang","lanName","languageName","name","label","title","code"]));else if(typeof v==="string")v.split(/\s*(?:,|\/|&|\||\+)\s*/).forEach(add)};
+    walk(first(x,["audioTracks","audio_tracks","audios","audioLanguages","audio_languages","audioLangs","audioLanguage","audio_language","audioLang","audio","dubs","dub"]));
+    if(!out.length)walk(first(x,["langs","languages","language","lang","lanName","languageName"]));
+    return out;
+  }
+
+  // ---- subtitles ----
+  function subFmt(u,o){
+    const f=(str(first(o,["format","ext","type","mimeType"]))+" "+extFrom(u.split("?")[0])).toLowerCase();
+    const m=/(vtt|srt|ass|ssa|ttml|dfxp|sub)/.exec(f);return m?m[1].toUpperCase():"";
+  }
+  function subsOf(x,from){
+    const out=[],seen=new Set();
+    const push=(s,hintLang)=>{
+      const o=(s&&typeof s==="object")?s:{};
+      let u=typeof s==="string"?s:str(first(o,["url","uri","file","src","link","path","downloadUrl","subtitleUrl","subtitle_url"]));
+      u=absu(u);if(!HTTP.test(u)||seen.has(u))return;seen.add(u);
+      if(o.kind&&!/subtitle|caption/i.test(String(o.kind)))return;
+      let lang=str(first(o,["lang","language","lan","lanCode","languageCode","language_code","code","srclang","iso","abbreviate","locale"]))||str(hintLang);
+      if(/^(und|unknown)$/i.test(lang))lang="";
+      const label=str(first(o,["label","name","title","lanName","languageName","language_name","displayName"]))||lang;
+      out.push({url:u,lang,label,fmt:subFmt(u,o),from:from||"stream"});
+    };
+    const walk=(v,d,hint)=>{
+      if(v==null||d>3)return;
+      if(typeof v==="string"){push(v,hint);return}
+      if(Array.isArray(v)){v.forEach(e=>walk(e,d+1,hint));return}
+      if(typeof v!=="object")return;
+      if(first(v,["url","uri","file","src","link","downloadUrl"])&&typeof first(v,["url","uri","file","src","link","downloadUrl"])==="string"){push(v,hint);return}
+      Object.keys(v).forEach(k=>{const e=v[k];if(typeof e==="string"&&HTTP.test(e))push(e,k);else if(e&&typeof e==="object")walk(e,d+1,k)});
+    };
+    const scan=o=>{if(!o||typeof o!=="object")return;SUB_KEYS.forEach(k=>{if(o[k]!=null)walk(o[k],0,"")});SUB_ONE.forEach(k=>{if(typeof o[k]==="string")push(o[k],"")})};
+    scan(x);scan(x&&x._raw);
+    return out;
+  }
+
+  // ---- response -> flat list of raw entries (one URL, many URLs, quality lists, language-grouped sources, hls/dash arrays) ----
+  function collect(r){
+    const found=[],root=(r&&typeof r==="object"&&!Array.isArray(r)&&r.data!=null)?r.data:r;
+    const INH=["lang","language","lanName","languageName","audio","audioLanguage","server","name","title","headers"];
+    const visit=(node,inh,depth,hint)=>{
+      if(node==null||depth>5)return;
+      if(typeof node==="string"){const u=absu(node);if(HTTP.test(u))found.push(Object.assign({},inh,{url:u,_kind:hint}));return}
+      if(Array.isArray(node)){node.forEach(n=>visit(n,inh,depth+1,hint));return}
+      if(typeof node!=="object")return;
+      const u=first(node,URL_KEYS);
+      if(typeof u==="string"&&HTTP.test(absu(u))){found.push(Object.assign({},inh,node,{url:absu(u),_kind:hint}));return}
+      const next=Object.assign({},inh);
+      INH.forEach(k=>{if(node[k]!=null&&node[k]!==""&&next[k]==null)next[k]=node[k]});
+      SUB_KEYS.forEach(k=>{if(node[k]!=null&&next[k]==null&&!LIST_KEYS.includes(k))next[k]=node[k]});
+      LIST_KEYS.forEach(k=>{
+        const c=node[k];if(c==null)return;
+        const h=k==="hls"?"hls":k==="dash"?"dash":hint;
+        if(c&&typeof c==="object"&&!Array.isArray(c)&&!first(c,URL_KEYS)){   // map such as {"1080p":"https://…"}
+          Object.keys(c).forEach(q=>{const val=c[q];if(typeof val==="string"&&HTTP.test(absu(val)))found.push(Object.assign({},next,{quality:q,url:absu(val),_kind:h}));else visit(val,Object.assign({},next,{quality:next.quality||q}),depth+1,h)});
+        }else visit(c,next,depth+1,h);
+      });
+    };
+    visit(root,{},0,"");
+    return found;
+  }
+
+  function norm(x,pv){
+    const url=str(x.url);
+    const HASEXT=/\.[a-z0-9]{2,5}$/i;
+    const ff=HTTP.test(str(x.file))?"":str(x.file);
+    const fk=str(first(x,["file_name","fileName","filename","fname","originalName","original_name"]));
+    const nm=str(first(x,["name","title","label","server","serverName","sourceName"]));
+    const urlFile=fileFromUrl(url);
+    const file=fk||(HASEXT.test(ff)?ff:"")||(HASEXT.test(nm)?nm:"")||urlFile;
+    const title=(ff&&!HASEXT.test(ff))?ff:"";      // some providers put a release title (not a file name) in "file"
+    const server=(nm&&nm!==file&&!/^\d{3,4}p?$/i.test(nm))?nm:"";
+    const kind=kindOf(x,url),h=heightOf(x.height,x.resolution,x.resolutions,x.quality,x.qualityLabel,x.res,x.label,nm,file,x.q);
+    const info=infoFromName(file+" "+title+" "+server);
+    String(x.tags||"").split(" · ").filter(Boolean).forEach(t=>{(AUD_TAG.test(t)?info.audio:info.video).includes(t)||(AUD_TAG.test(t)?info.audio:info.video).push(t)});
+    let audio=audioOf(x);if(!audio.length)audio=info.langs.slice();
+    const headers={};if(x.headers&&typeof x.headers==="object")Object.keys(x.headers).forEach(k=>{if(x.headers[k]!=null)headers[k]=String(x.headers[k])});
+    return {
+      url,kind,downloadable:kind==="file",file,title,ext:extOf(x,file,url),h,
+      size:sizeOf(x),audio,vtags:info.video,atags:info.audio,server,headers,
+      subs:subsOf(x,"stream"),pid:idOf(pv),provider:nameOf(pv),_src:x,
+      _sz:0,_szState:""
+    };
+  }
+  const VOL=/^(token|tok|expires?|exp|e|st|sig|signature|key-pair-id|policy|hdnts|hash|md5|auth|t|ts|time|x-amz-.*)$/i;
+  function dkey(u){try{const a=new URL(u);return a.host+a.pathname+"?"+[...a.searchParams.entries()].filter(([k])=>!VOL.test(k)).map(([k,v])=>k+"="+v).sort().join("&")}catch(_){return u}}
+  function merge(a,b){
+    if(!a.file&&b.file)a.file=b.file;if(!a.title&&b.title)a.title=b.title;if(!a.ext&&b.ext)a.ext=b.ext;if(!a.h&&b.h)a.h=b.h;
+    if(!(a.size.bytes>0)&&!a.size.text)a.size=b.size;
+    b.audio.forEach(x=>{if(!a.audio.includes(x))a.audio.push(x)});
+    b.vtags.forEach(x=>{if(!a.vtags.includes(x))a.vtags.push(x)});b.atags.forEach(x=>{if(!a.atags.includes(x))a.atags.push(x)});
+    b.subs.forEach(s=>{if(!a.subs.some(z=>z.url===s.url))a.subs.push(s)});
+    if(!a.server)a.server=b.server;
+  }
+
+  // Main entry: engine response -> {streams[], error, notes[]}. Never returns an empty list without saying why.
+  function parse(r,v,opt){
+    opt=opt||{};
+    const pid=idOf(v),pn=nameOf(v),res={streams:[],error:"",notes:[]};
+    const why=opt.why!==undefined?opt.why:lastErr(v);
+    const pref=s=>s.toLowerCase().startsWith(pn.toLowerCase())?s:pn+": "+s;
+    if(r==null){res.error=why?pref(why):pn+" returned no response for this title.";diag(pid,"stream","engine returned no response"+(why?" — "+why:""));return res}
+    if(r.noContent){res.error=pn+" has no content for this title.";diag(pid,"stream","provider reported no content");return res}
+    if(r.code!==undefined&&![0,"0",200,"200"].includes(r.code)){res.error=pn+" answered with code "+r.code+(r.message?" ("+String(r.message).slice(0,80)+")":"")+".";diag(pid,"stream","non-success code "+r.code,r);return res}
+    if(!Array.isArray(r)&&r.data==null&&!first(r,URL_KEYS)){diag(pid,"stream","missing required field: data",r)}
+    const items=collect(r);
+    if(!items.length){
+      res.error=(r.data&&r.data.limited)?pn+" is rate-limiting right now. Try again in a bit.":(why?pref(why):pn+" answered, but the response has no stream links.");
+      diag(pid,"stream","no stream entries found in response",r);return res;
+    }
+    let locked=0,noUrl=0;const out=[],byKey=new Map();
+    items.forEach(x=>{
+      if(LOCK_KEYS.some(k=>x[k]===true)){locked++;return}
+      if(!HTTP.test(str(x.url))){noUrl++;return}
+      const n=norm(x,v),k=dkey(n.url);
+      if(byKey.has(k)){merge(byKey.get(k),n);return}
+      byKey.set(k,n);out.push(n);
+    });
+    if(locked){res.notes.push(locked+" locked / VIP stream"+(locked===1?"":"s")+" hidden");diag(pid,"stream",locked+" locked entries skipped")}
+    if(noUrl)diag(pid,"stream","missing required field: url on "+noUrl+" entries",items[0]);
+    const dup=items.length-locked-noUrl-out.length;if(dup>0)res.notes.push(dup+" duplicate"+(dup===1?"":"s")+" merged");
+    if(!out.length){res.error=pn+": every returned stream was unusable ("+[locked?locked+" locked":"",noUrl?noUrl+" without a link":""].filter(Boolean).join(", ")+").";return res}
+    out.forEach(s=>{if(!s.file)diag(pid,"stream","missing field: file name",Object.keys(s._src));});
+    out.sort((a,b)=>(b.downloadable-a.downloadable)||(b.h-a.h)||((b.size.bytes||0)-(a.size.bytes||0)));
+    res.streams=out;return res;
+  }
+  return {parse,norm,subsOf,collect,heightOf,qLabel,shape,diag,dump,trim,nameOf,idOf,langOf,lastErr,infoFromName};
+})();
+
+// ---------- sheet state & helpers ----------
+let DL_CTX=null,DL_REQ=0,DL_POLL=null,DL_PUSHED=false,DL_SKIP=false;
+const dlVKey=v=>DLN.idOf(v)+"|"+(v.subjectId||"")+"|"+(v.langId||"")+"|"+(v.lang||"");
+const dlLangTxt=v=>DLN.langOf(v)||"Unknown";
+const dlExtUp=x=>x.ext?x.ext.toUpperCase():"";
+function dlSizeText(x){
+  if(x._sz>0)return {t:fmtBytes(x._sz),exact:true};
+  if(x._szState==="checking")return {t:"Checking size…",wait:true};
+  if(x.size.bytes>0)return {t:fmtBytes(x.size.bytes)+" (listed)"};
+  if(x.size.text)return {t:x.size.text+" (listed)"};
+  return {t:"Unknown"};
+}
+function dlAudio(x,v){
+  if(x.audio.length)return {t:x.audio.join(", "),sel:false};
+  const l=DLN.langOf(v);return l?{t:l,sel:true}:{t:"Unknown",sel:false};
+}
+function dlKindText(x){return x.kind==="hls"?"HLS playlist":x.kind==="dash"?"DASH manifest":x.kind==="ism"?"Smooth Streaming":"Direct file"}
+function dlGroups(){
+  const g=new Map();
+  (D.vers||[]).forEach((v,i)=>{const id=DLN.idOf(v);if(!g.has(id))g.set(id,{id,name:DLN.nameOf(v),idx:[]});g.get(id).idx.push(i)});
+  return [...g.values()];
+}
+function dlLangLabels(group){
+  const seen={};return group.idx.map(i=>{const base=dlLangTxt(D.vers[i]);seen[base]=(seen[base]||0)+1;return {i,t:seen[base]>1?base+" "+seen[base]:base}});
+}
+function dlAvail(ctx,i){return ctx.avail[dlVKey(D.vers[i])]}
+
+function dlOpen(){
+  $("#dlModal").classList.add("open");
+  if(!DL_PUSHED){try{history.pushState({dl:1},"")}catch(e){}DL_PUSHED=true}
+  document.body.style.overflow="hidden";
+}
+function dlClose(fromPop){
+  DL_CTX=null;clearInterval(DL_POLL);DL_POLL=null;DL_REQ++;
+  $("#dlModal").classList.remove("open");document.body.style.overflow="";
+  if(DL_PUSHED){DL_PUSHED=false;if(!fromPop){DL_SKIP=true;try{history.back()}catch(e){DL_SKIP=false}}}
+}
+$("#dlCancelX").onclick=()=>{if(DL_CTX)DL_CTX.abort=true;dlClose()};
+
+// ---------- 1 · provider & language ----------
+function dlStat(a,n){
+  if(!a)return "";
+  if(a.s==="pending")return '<i class="dls-spin"></i>Checking';
+  if(a.s==="ok")return n?`${a.n} stream${a.n===1?"":"s"}`:"Available";
+  return a.s==="none"?"No streams":"Unavailable";
+}
+function renderProviders(){
+  const ctx=DL_CTX;if(!ctx)return;
+  const box=$("#dlProv"),vers=D.vers||[];
+  if(ctx.searching&&!vers.length){box.innerHTML='<div class="dls-skel"></div>';$("#dlProvCount").innerHTML='<i class="dls-spin"></i>Searching…';return}
+  if(!vers.length){
+    const why=typeof provWhy==="function"?provWhy():"";
+    box.innerHTML=`<div class="dls-note err">No provider has this title right now.${why?"<small>"+esc(why)+"</small>":""}<button id="dlRetrySearch">Search again</button></div>`;
+    $("#dlProvCount").textContent="";return;
+  }
+  const groups=dlGroups(),cur=vers[ctx.vi],curId=cur?DLN.idOf(cur):"";
+  $("#dlProvCount").innerHTML=`${groups.length} provider${groups.length===1?"":"s"}${ctx.lateSearching?' · <i class="dls-spin"></i>searching':""}`;
+  const chips=groups.map(g=>{
+    const av=g.idx.map(i=>dlAvail(ctx,i)),pend=av.some(a=>a&&a.s==="pending"),ok=av.some(a=>a&&a.s==="ok"),done=av.every(a=>a&&a.s!=="pending");
+    const st=pend?'<i class="dls-spin"></i>Checking':ok?"Available":done?(av.every(a=>a&&a.s==="none")?"No streams":"Unavailable"):"";
+    return `<button class="dls-chip${g.id===curId?" sel":""}${done&&!ok&&!pend?" dim":""}" data-p="${esc(g.id)}" aria-pressed="${g.id===curId}"><b>${esc(g.name)}</b>${st?`<small>${st}</small>`:""}</button>`;
+  }).join("");
+  const grp=groups.find(g=>g.id===curId),langs=grp?dlLangLabels(grp):[];
+  const lang=langs.map(l=>{const a=dlAvail(ctx,l.i);return `<button class="dls-chip${l.i===ctx.vi?" sel":""}${a&&a.s!=="ok"&&a.s!=="pending"?" dim":""}" data-i="${l.i}" aria-pressed="${l.i===ctx.vi}"><b>${esc(l.t)}</b>${a?`<small>${dlStat(a,1)}</small>`:""}</button>`}).join("");
+  box.innerHTML=`<div class="dls-chips${groups.length>8?" scrolly":""}">${chips}</div>`+(lang?`<div class="dls-lbl">Language${langs.length>1?" · "+langs.length+" options":""}</div><div class="dls-chips${langs.length>8?" scrolly":""}">${lang}</div>`:"");
+}
+
+// ---------- 2 · available streams ----------
+function renderStreams(){
+  const ctx=DL_CTX;if(!ctx)return;const box=$("#dlStreams");
+  if(ctx.vi<0){box.innerHTML='<div class="dls-note">Choose a provider to load its streams.</div>';$("#dlStreamCount").textContent="";return}
+  if(ctx.loadingStreams){box.innerHTML='<div class="dls-skel"></div><div class="dls-skel"></div>';$("#dlStreamCount").innerHTML='<i class="dls-spin"></i>Loading…';return}
+  const v=D.vers[ctx.vi],pid=DLN.idOf(v);
+  const rows=ctx.streams.map((x,i)=>({x,i})).filter(({x})=>x.pid===pid);   // never show another provider's streams
+  if(!rows.length){
+    box.innerHTML=`<div class="dls-note err">${esc((()=>{const m=ctx.streamErr||"No streams were returned for this title.",n=DLN.nameOf(v);return m.toLowerCase().startsWith(n.toLowerCase())?m:n+": "+m})())}<div class="dls-acts"><button id="dlRetryStreams">Try again</button><button id="dlCopyLog">Copy diagnostics</button></div></div>`;
+    $("#dlStreamCount").textContent="0 streams";return;
+  }
+  const dl=rows.filter(r=>r.x.downloadable),pl=rows.filter(r=>!r.x.downloadable);
+  $("#dlStreamCount").textContent=`${dl.length} downloadable${pl.length?" · "+pl.length+" playable only":""}`;
+  const card=({x,i})=>{
+    const sel=i===ctx.si,sz=dlSizeText(x),au=dlAudio(x,v);
+    const q=DLN.qLabel(x.h),ext=x.downloadable?dlExtUp(x):x.kind.toUpperCase();
+    return `<button class="dls-card${sel?" sel":""}${x.downloadable?"":" off"}" data-i="${i}" ${x.downloadable?"":"disabled"} aria-pressed="${sel}">
+      <span class="dls-rad"></span>
+      <span class="dls-main">
+        <span class="dls-name${x.file?"":" unk"}">${esc(x.file||"Unknown file name")}</span>
+        <span class="dls-badges"><span class="dls-b${q?" g":""}">${esc(q||"Unknown quality")}</span><span class="dls-b">${esc(ext||"Unknown format")}</span><span class="dls-b${sz.exact?" g":""}">${sz.wait?'<i class="dls-spin"></i>':""}${esc(sz.t==="Unknown"?"Unknown size":sz.t)}</span></span>
+        <span class="dls-sub">Audio: ${esc(au.t)}${au.sel?" (selected language)":""} · ${esc(x.provider)}</span>
+        <span class="dls-av ${x.downloadable?"ok":"no"}">${x.downloadable?"✓ Direct download":"Playable only · "+esc(dlKindText(x))+" can’t be saved as one file"}</span>
+      </span></button>`;
+  };
+  box.innerHTML=dl.map(card).join("")+(pl.length?`<div class="dls-lbl">Playable only</div>`+pl.map(card).join(""):"")+(ctx.notes.length?`<div class="dls-fine">${esc(ctx.notes.join(" · "))}</div>`:"");
+}
+
+// ---------- 3 · video & audio details ----------
+function renderDetails(){
+  const ctx=DL_CTX;if(!ctx)return;const box=$("#dlFmtBox"),x=ctx.streams[ctx.si];
+  if(!x){box.innerHTML='<div class="dls-note">Select a stream to see its video and audio details.</div>';return}
+  const v=D.vers[ctx.vi],sz=dlSizeText(x),q=DLN.qLabel(x.h);
+  const au=dlAudio(x,v),audio=au.t+(au.sel?" (selected language)":"");
+  const kv=(k,val,wide)=>`<div${wide?' class="wide"':""}><small>${k}</small><span${val==="Unknown"?' class="unk"':""}>${esc(val)}</span></div>`;
+  box.innerHTML=`<div class="dls-kv">`+
+    kv("File name",x.file||"Unknown",1)+(x.title?kv("Release title",x.title,1):"")+
+    kv("Resolution",q||"Unknown")+
+    kv("Format",x.ext?x.ext.toUpperCase()+" (."+x.ext+")":"Unknown")+
+    kv("File size",sz.wait?"Checking…":sz.t)+
+    kv("Delivery",dlKindText(x))+
+    kv("Video",x.vtags.length?x.vtags.join(", "):"Unknown",1)+
+    kv("Audio language",audio,1)+
+    kv("Audio details",x.atags.length?x.atags.join(", "):"Unknown",1)+
+    kv("Source server",x.server||"Unknown")+
+    kv("Provider",x.provider)+
+    `</div>`+(x.ext?"":`<div class="dls-fine">This provider doesn’t report the container. The file will be saved with a .mp4 extension.</div>`);
+}
+
+// ---------- 4 · subtitles ----------
+function renderSubs(){
+  const ctx=DL_CTX;if(!ctx)return;const box=$("#dlSubs");
+  if(ctx.si<0){box.innerHTML='<div class="dls-note">Select a stream to see its subtitles.</div>';$("#dlSubCount").textContent="";return}
+  if(ctx.subsLoading){box.innerHTML='<div class="dls-skel s"></div>';$("#dlSubCount").innerHTML='<i class="dls-spin"></i>Checking…';return}
+  const subs=ctx.subs;
+  if(!subs.length){box.innerHTML=`<div class="dls-note">No subtitles available${ctx.subsErr?"<small>"+esc(ctx.subsErr)+"</small>":""}</div>`;$("#dlSubCount").textContent="0 tracks";return}
+  $("#dlSubCount").textContent=`${subs.length} track${subs.length===1?"":"s"}`;
+  const row=(i,name,sub)=>`<button class="dls-opt${ctx.sub===i?" sel":""}" data-i="${i}" aria-pressed="${ctx.sub===i}"><span class="dls-rad"></span><span class="dls-main"><span class="dls-name">${esc(name)}</span>${sub?`<span class="dls-sub">${esc(sub)}</span>`:""}</span></button>`;
+  box.innerHTML=row(-1,"No subtitles","")+subs.map((c,i)=>row(i,c.label||c.lang||"Track "+(i+1),[c.lang&&c.lang!==c.label?"Code: "+c.lang:"",c.fmt?"Format: "+c.fmt:"",c.from==="stream"?"Included with this stream":"From provider"].filter(Boolean).join(" · "))).join("");
+}
+
+// ---------- summary + download button ----------
+function renderSummary(){
+  const ctx=DL_CTX;if(!ctx)return;
+  const v=D.vers&&D.vers[ctx.vi],x=ctx.streams[ctx.si];
+  const el=$("#dlSummary"),go=$("#dlGo");
+  go.disabled=!(x&&x.downloadable)||!!ctx.busy;
+  if(!x||!x.downloadable){el.innerHTML=ctx.loadingStreams?"Loading streams…":'<span class="mu">Choose a downloadable stream to continue.</span>';return}
+  const sz=dlSizeText(x),sub=ctx.sub>=0&&ctx.subs[ctx.sub]?(ctx.subs[ctx.sub].label||ctx.subs[ctx.sub].lang||"Selected track"):(ctx.subsLoading?"checking…":ctx.subs.length?"none selected":"none available");
+  const season=ctx.scope==="season"?(()=>{const s=(D.seasons||[]).find(s=>s.n===ctx.se);return s?`Season ${ctx.se} · ${s.eps.length} episodes · `:""})():"";
+  const bits=[DLN.nameOf(v),dlLangTxt(v),DLN.qLabel(x.h).split(" · ")[0]||"Unknown quality",x.ext?x.ext.toUpperCase():"Unknown format",sz.wait?"…":sz.t.replace(" (listed)","")];
+  el.innerHTML=`<b>${esc(season+bits.join(" · "))}</b><span class="mu">Subtitles: ${esc(sub)}</span>`;
+}
+function dlRenderAll(){renderProviders();renderStreams();renderDetails();renderSubs();renderSummary()}
+
+// ---------- fetching ----------
+function dlFetchStreams(ctx,i){
+  const v=D.vers[i];if(!v)return Promise.resolve({streams:[],error:"This provider is no longer in the list.",notes:[]});
+  const key=dlVKey(v);
+  if(ctx.cache[key])return ctx.cache[key];
+  ctx.avail[key]={s:"pending"};
+  const pn=DLN.nameOf(v),pid=DLN.idOf(v);
+  const withT=pr=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error("didn't answer within 25 seconds")),25000))]);
+  const p=(async()=>{
+    try{
+      let out=DLN.parse(await withT(requestPlay(v,true,ctx.se,ctx.ep,true)),v);
+      if(!out.streams.length&&v.fallbackSubjectId){
+        const alt=DLN.parse(await withT(requestPlay({provider:v.provider,subjectId:v.fallbackSubjectId,detailPath:v.fallbackDetailPath||v.detailPath},true,ctx.se,ctx.ep,true)),v);
+        if(alt.streams.length)out=alt;
+      }
+      return out.streams.length?{streams:out.streams,error:"",notes:out.notes}:{streams:[],error:out.error,none:true,notes:out.notes};
+    }catch(e){
+      const m=String(e&&e.message||e).slice(0,160);DLN.diag(pid,"stream","request failed: "+m);
+      return {streams:[],error:pn+": "+m,notes:[]};
+    }
+  })();
+  ctx.cache[key]=p;
+  p.then(res=>{
+    ctx.avail[key]=res.streams.length?{s:"ok",n:res.streams.length}:{s:res.none?"none":"err"};
+    if(DL_CTX===ctx)renderProviders();
+  });
+  return p;
+}
+async function dlProbeOthers(ctx){
+  if(ctx.probing)return;ctx.probing=true;
+  const next=()=>(D.vers||[]).findIndex(v=>!ctx.cache[dlVKey(v)]);
+  const worker=async()=>{for(;;){if(DL_CTX!==ctx||ctx.abort)return;const n=next();if(n<0)return;await dlFetchStreams(ctx,n)}};
+  try{await Promise.all([worker(),worker()])}finally{ctx.probing=false}
+}
+async function dlProbeSizes(ctx,tok){
+  const list=ctx.streams.filter(x=>x.downloadable&&!(x._sz>0));
+  list.forEach(x=>{x._szState="checking"});renderStreams();renderDetails();renderSummary();
+  let k=0;
+  const worker=async()=>{
+    while(k<list.length){
+      const x=list[k++];
+      if(DL_CTX!==ctx||ctx.tok!==tok)return;
+      const s=await probeFileSize(x.url,x.headers);
+      x._sz=s>0?s:0;x._szState="done";
+      if(DL_CTX===ctx&&ctx.tok===tok){renderStreams();renderDetails();renderSummary()}
+    }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+}
+// Provider subtitle lookup: streams carry their own subtitle tracks (x._caps / x.subtitles), so there is no separate call.
+async function dlProviderCaps(v,x){return []}
+async function dlLoadSubs(ctx,tok){
+  const x=ctx.streams[ctx.si];ctx.subs=[];ctx.sub=-1;ctx.subsErr="";
+  if(!x){renderSubs();return}
+  ctx.subsLoading=true;renderSubs();renderSummary();
+  const v=D.vers[ctx.vi],list=x.subs.slice();
+  try{
+    const caps=await Promise.race([dlProviderCaps(v,x),new Promise((_,rej)=>setTimeout(()=>rej(new Error("Subtitle lookup timed out")),20000))]);
+    caps.forEach(c=>list.push(c));
+  }catch(e){ctx.subsErr="Couldn’t check provider subtitles: "+String(e&&e.message||e).slice(0,100);DLN.diag(DLN.idOf(v),"subtitles",ctx.subsErr)}
+  if(DL_CTX!==ctx||ctx.tok!==tok||ctx.streams[ctx.si]!==x)return;   // user moved to another stream/provider meanwhile
+  if(!list.length)DLN.diag(DLN.idOf(v),"subtitles","no subtitle tracks in stream or provider response; stream keys",Object.keys(x._src||{}).join(","));
+  const seen=new Set();ctx.subs=list.filter(s=>s.url&&!seen.has(s.url)&&seen.add(s.url));
+  ctx.subsLoading=false;renderSubs();renderSummary();
+}
+
+async function loadDlStreamsForDub(i){
+  const ctx=DL_CTX;if(!ctx)return;const v=D.vers[i];if(!v)return;
+  const tok=++ctx.tok;DL_REQ=tok;
+  // wipe everything that belonged to the previous provider before the new one is fetched
+  ctx.vi=i;ctx.si=-1;ctx.sub=-1;ctx.streams=[];ctx.subs=[];ctx.notes=[];ctx.loadingStreams=true;ctx.streamErr="";ctx.subsLoading=false;ctx.subsErr="";
+  dlRenderAll();
+  const res=await dlFetchStreams(ctx,i);
+  if(DL_CTX!==ctx||ctx.tok!==tok)return;
+  ctx.loadingStreams=false;ctx.streamErr=res.error;ctx.streams=res.streams;ctx.notes=res.notes||[];
+  ctx.si=ctx.streams.findIndex(x=>x.downloadable);
+  renderProviders();renderStreams();renderDetails();renderSummary();
+  if(ctx.si>=0){dlLoadSubs(ctx,tok);dlProbeSizes(ctx,tok)}else renderSubs();
+  dlProbeOthers(ctx);
+}
+function dlPickStream(i){
+  const ctx=DL_CTX;if(!ctx)return;const x=ctx.streams[i];if(!x||!x.downloadable)return;
+  ctx.si=i;const tok=++ctx.tok;
+  renderStreams();renderDetails();renderSummary();dlLoadSubs(ctx,tok);dlProbeSizes(ctx,tok);
+}
+
+// ---------- events ----------
+$("#dlProv").onclick=e=>{
+  if(e.target.closest("#dlRetrySearch")){dlResearch();return}
+  const ctx=DL_CTX;if(!ctx)return;
+  const pb=e.target.closest("[data-p]"),lb=e.target.closest("[data-i]");
+  if(lb){const i=+lb.dataset.i;if(i!==ctx.vi)loadDlStreamsForDub(i);return}
+  if(pb){
+    const g=dlGroups().find(g=>g.id===pb.dataset.p);if(!g)return;
+    if(g.id===DLN.idOf(D.vers[ctx.vi]))return;
+    const want=dlLangTxt(D.vers[ctx.vi]).toLowerCase();
+    const labels=dlLangLabels(g);
+    const pick=labels.find(l=>l.t.toLowerCase()===want)||labels.find(l=>{const a=dlAvail(ctx,l.i);return a&&a.s==="ok"})||labels[0];
+    if(pick)loadDlStreamsForDub(pick.i);
+  }
+};
+$("#dlStreams").onclick=e=>{
+  if(e.target.closest("#dlRetryStreams")){const c=DL_CTX;if(c){const k=dlVKey(D.vers[c.vi]);delete c.cache[k];delete c.avail[k];loadDlStreamsForDub(c.vi)}return}
+  if(e.target.closest("#dlCopyLog")){
+    const txt=DLN.dump(80);
+    try{navigator.clipboard.writeText(txt).then(()=>uhdToast("Diagnostics copied"),()=>uhdToast("Couldn’t copy. Lines tagged [UHD-DL] are also in the WebView console.",true))}
+    catch(_){uhdToast("Couldn’t copy. Lines tagged [UHD-DL] are also in the WebView console.",true)}
+    return;
+  }
+  const b=e.target.closest(".dls-card");if(b&&!b.disabled)dlPickStream(+b.dataset.i);
+};
+$("#dlSubs").onclick=e=>{
+  const b=e.target.closest(".dls-opt");if(!b||!DL_CTX)return;
+  DL_CTX.sub=+b.dataset.i;renderSubs();renderSummary();
+};
+$("#dlScope").onclick=e=>{
+  const b=e.target.closest("button");if(!b||!DL_CTX)return;
+  DL_CTX.scope=b.dataset.s;renderScope();renderSummary();
+};
+function renderScope(){
+  const ctx=DL_CTX;if(!ctx)return;const wrap=$("#dlScopeWrap");
+  const seasonObj=ctx.se>0?(D.seasons||[]).find(s=>s.n===ctx.se):null;
+  if(!(seasonObj&&seasonObj.eps.length>1)){wrap.hidden=true;ctx.scope="ep";return}
+  wrap.hidden=false;
+  $("#dlScope").innerHTML=`<button data-s="ep" class="${ctx.scope==="ep"?"sel":""}">This episode<small>S${ctx.se} E${ctx.ep}</small></button><button data-s="season" class="${ctx.scope==="season"?"sel":""}">Whole season<small>${seasonObj.eps.length} episodes</small></button>`;
+}
+async function dlResearch(){
+  const ctx=DL_CTX;if(!ctx)return;
+  ctx.searching=true;ctx.vi=-1;ctx.si=-1;ctx.streams=[];ctx.subs=[];ctx.cache={};ctx.avail={};
+  D.vers=[];if(D._provCache)D._provCache={};dlRenderAll();
+  try{D.vers=(await resolveProviderForTitle(D.title,D.year))||[]}catch(e){D.vers=[];DLN.diag("search","search","provider search failed: "+String(e&&e.message||e).slice(0,120))}
+  if(DL_CTX!==ctx)return;
+  ctx.searching=false;ctx.verCount=D.vers.length;
+  if(D.vers.length)loadDlStreamsForDub(Math.min(D.v||0,D.vers.length-1));else dlRenderAll();
+}
+// Providers that finish searching late are appended to D.vers by the existing engine; pick them up here.
+function dlPoll(ctx){
+  clearInterval(DL_POLL);let n=0;
+  DL_POLL=setInterval(()=>{
+    if(DL_CTX!==ctx){clearInterval(DL_POLL);return}
+    const len=(D.vers||[]).length;
+    ctx.lateSearching=++n<40;
+    if(len!==ctx.verCount){ctx.verCount=len;renderProviders();dlProbeOthers(ctx)}
+    else if(!ctx.lateSearching)renderProviders();
+    if(!ctx.lateSearching)clearInterval(DL_POLL);
+  },1500);
+}
+
+async function downloadEpisode(se,ep,posterImg){
+  if(D.unreleased||D.unavailable){uhdToast("Stream is not available to download.",true);return}
+  const ctx=DL_CTX={se,ep,posterImg,vi:-1,si:-1,sub:-1,scope:"ep",cache:{},avail:{},tok:0,streams:[],subs:[],notes:[],searching:false,lateSearching:true,verCount:(D.vers||[]).length};
+  $("#dlTitle").textContent=D.title+(se?` · S${se} E${ep}`:"");
+  $("#dlSub2").textContent=[D.year,D.type==="series"?"TV show":"Movie"].filter(Boolean).join(" · ");
+  $("#dlScroll").scrollTop=0;$("#dlGo").textContent="Download";
+  renderScope();dlOpen();
+  if(!D.vers||!D.vers.length){
+    ctx.searching=true;dlRenderAll();
+    try{D.vers=(await resolveProviderForTitle(D.title,D.year))||[]}catch(e){D.vers=[]}
+    if(DL_CTX!==ctx)return;
+    ctx.searching=false;ctx.verCount=D.vers.length;
+  }
+  if(!D.vers.length){dlRenderAll();dlPoll(ctx);return}
+  dlPoll(ctx);
+  loadDlStreamsForDub(Math.min(D.v||0,D.vers.length-1));
+}
+
+$("#dlGo").onclick=async()=>{
+  const ctx=DL_CTX;
+  if(!ctx||ctx.busy)return;
+  const pick=ctx.streams[ctx.si];
+  if(!pick){uhdToast("Choose a stream first.",true);return}
+  if(!pick.downloadable){uhdToast("This stream is a "+dlKindText(pick)+" and can’t be saved as one video file.",true);return}
+  if(!(window.Android&&Android.startDownload)){uhdToast("Native download is only available in the Android app.",true);return}
+  const ver=D.vers[ctx.vi];
+  const ext=pick.ext||"mp4";
+  const dubName=pick.audio.length?pick.audio.join(", "):(DLN.langOf(ver)||"");
+  const subObj=ctx.sub>=0?ctx.subs[ctx.sub]:null;
+  const subLangWant=subObj?(subObj.lang||subObj.label||""):"";
+  const provName=DLN.nameOf(ver);
+  const start=(id,url,label,folder,sUrl,sLang,q,hdrs,srcFile,e2)=>{
+    const ex=e2||ext;
+    if(typeof Android.startDownload2==="function")
+      Android.startDownload2(id,url,label,folder,ex,cfg.base,sUrl,sLang,ctx.posterImg||"",q,dubName,JSON.stringify(hdrs||{}),provName,srcFile||"");
+    else Android.startDownload(id,url,label,folder,ex,cfg.base,sUrl,sLang,ctx.posterImg||"",q,dubName,JSON.stringify(hdrs||{}));
+  };
+  const finish=()=>{
+    dlClose();
+    if($("#det").classList.contains("open"))setTimeout(()=>{try{history.back()}catch(e){}},60);
+    setTimeout(()=>switchNav("downloads"),220);
+  };
+
+  if(ctx.scope!=="season"){
+    const label=D.title+(ctx.se?` · S${ctx.se} E${ctx.ep}`:"");
+    start("dl_"+Date.now(),pick.url,label,D.title,subObj?subObj.url:"",subObj?(subObj.label||subObj.lang||"sub"):"",pick.h||0,pick.headers,pick.file);
+    finish();return;
+  }
+
+  // Whole season: resolve each episode from the same provider version
+  const seasonObj=(D.seasons||[]).find(s=>s.n===ctx.se);
+  const eps=seasonObj?seasonObj.eps:[];
+  if(!eps.length){uhdToast("No episodes found for this season.",true);return}
+  ctx.busy=true;ctx.abort=false;const go=$("#dlGo");go.disabled=true;
+  const targetQ=pick.h||0;let queued=0;const failed=[];
+  for(let n=0;n<eps.length;n++){
+    if(DL_CTX!==ctx||ctx.abort)break;
+    const eItem=eps[n];go.textContent=`Queueing ${n+1} of ${eps.length}…`;
+    try{
+      const r=await requestPlay(ver,true,ctx.se,eItem.episode,true);
+      const files=DLN.parse(r,ver).streams.filter(x=>x.downloadable).sort((a,b)=>Math.abs((a.h||0)-targetQ)-Math.abs((b.h||0)-targetQ)||(b.h-a.h));
+      if(!files.length){failed.push("E"+eItem.episode);continue}
+      const chosen=files[0];
+      let epSubUrl="",epSubLang="";
+      if(subLangWant){
+        let pool=chosen.subs.slice();
+        try{pool=pool.concat(await dlProviderCaps(ver,chosen))}catch(_){}
+        const match=pool.find(c=>(c.lang||c.label||"").toLowerCase()===subLangWant.toLowerCase());
+        if(match){epSubUrl=match.url;epSubLang=match.label||match.lang||"sub"}
+      }
+      const label=`${D.title} · S${ctx.se} E${eItem.episode}`,id="dl_"+Date.now()+"_"+eItem.episode,cExt=chosen.ext||"mp4";
+      if(typeof Android.startDownload2==="function")
+        Android.startDownload2(id,chosen.url,label,D.title,cExt,cfg.base,epSubUrl,epSubLang,ctx.posterImg||"",chosen.h||0,chosen.audio.join(", ")||dubName,JSON.stringify(chosen.headers||{}),provName,chosen.file||"");
+      else Android.startDownload(id,chosen.url,label,D.title,cExt,cfg.base,epSubUrl,epSubLang,ctx.posterImg||"",chosen.h||0,chosen.audio.join(", ")||dubName,JSON.stringify(chosen.headers||{}));
+      queued++;
+    }catch(e){failed.push("E"+eItem.episode);DLN.diag(DLN.idOf(ver),"season","episode "+eItem.episode+" failed: "+String(e&&e.message||e).slice(0,100))}
+  }
+  ctx.busy=false;
+  if(DL_CTX!==ctx)return;
+  go.textContent="Download";
+  if(!queued){renderSummary();uhdToast(ctx.abort?"Cancelled.":"No downloadable streams were found for this season from "+provName+".",true,4500);return}
+  if(failed.length)uhdToast(`Queued ${queued} of ${eps.length}. Not found: ${failed.join(", ")}`,true,5000);
+  finish();
+};
+
+// Android back button / history: close the sheet first
+
+function switchNav(tab){
+  if(tab==="settings"&&!askPin())return;
+  document.querySelectorAll("#bnav .nb").forEach(b=>b.classList.toggle("on",b.dataset.nav===tab));
+  $("#hdr").hidden=tab!=="home";
+  document.querySelector("main").hidden=tab!=="home";
+  $("#dlPanel").hidden=tab!=="downloads";
+  $("#livePanel").hidden=tab!=="live";
+  if(tab==="live")openLive();
+  if(tab==="settings")renderSources();
+  $("#setPanel").hidden=tab!=="settings";
+  clearInterval(DL_TIMER);DL_TIMER=null;
+  if(tab==="downloads"){renderDownloads();DL_TIMER=setInterval(renderDownloads,700)}
+}
+$("#bnav").onclick=e=>{const b=e.target.closest(".nb");if(b)switchNav(b.dataset.nav)};
+const strictLabel=()=>{
+  const b=$("#strictBtn");
+  b.classList.toggle("on",STRICT);
+  b.setAttribute("aria-checked",STRICT?"true":"false");
+  $("#strictDesc").textContent=STRICT?"Warns before playing 18+ titles. XXX content is always hidden":"Off — no 18+ warnings. XXX content stays hidden";
+};
+$("#strictBtn").onclick=()=>{if(STRICT&&!askPin())return;if(STRICT&&!PIN&&!confirm("Turn OFF the adult-content lock? 18+ titles will play without a warning. Explicit XXX content stays hidden either way. Tip: set a Parental PIN first so only you can change this."))return;STRICT=!STRICT;try{localStorage.setItem("safe2",STRICT?"1":"0")}catch(e){}strictLabel();reset()};
+strictLabel();
+const pinLabel=()=>{
+  $("#pinDesc").textContent=PIN?"PIN active — required to open Settings":"Not set — anyone can change safety settings";
+  $("#pinBtn").textContent=PIN?"Change":"Set PIN";
+};
+$("#pinBtn").onclick=()=>{const n=prompt("New PIN (4+ digits). Leave empty to remove.");if(n===null)return;PIN=n.trim();try{localStorage.setItem("pin1",PIN)}catch(e){}pinLabel()};
+pinLabel();
+const maxDlSel=$("#maxDlSel");
+if(maxDlSel){
+  const curMax=(window.Android&&Android.getMaxConcurrentDownloads)?Android.getMaxConcurrentDownloads():+(localStorage.getItem("maxdl1")||1);
+  maxDlSel.value=String(curMax);
+  maxDlSel.onchange=()=>{
+    const n=+maxDlSel.value||1;
+    try{localStorage.setItem("maxdl1",String(n))}catch(e){}
+    if(window.Android&&Android.setMaxConcurrentDownloads)Android.setMaxConcurrentDownloads(n);
+  };
+}
+initCatalog();
+
+// ---- premium player controller ----
+const V=$("#vid"),UI=$("#ui");let RK="",hideT,drag=false,lt=0,tt;
+const fmt=t=>{t=Math.max(0,t|0);const h=t/3600|0,m=(t%3600)/60|0,c=t%60;return(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(c).padStart(2,"0")};
+const sheetOpen=()=>$("#sheet").classList.contains("open");
+function showUI(){UI.classList.add("on");clearTimeout(hideT);if(!V.paused&&!sheetOpen())hideT=setTimeout(()=>UI.classList.remove("on"),3500)}
+function flash(txt,right){const f=$("#fx");f.textContent=txt;f.style.left=right?"auto":"12%";f.style.right=right?"12%":"auto";f.style.opacity=1;setTimeout(()=>f.style.opacity=0,500)}
+function seek(d){V.currentTime=Math.max(0,Math.min(V.duration||1e9,V.currentTime+d));flash((d>0?"+":"−")+Math.abs(d)+"s",d>0);showUI()}
+function togglePlay(){V.paused?V.play().catch(()=>{}):V.pause();showUI()}
+function savedPos(){try{return +localStorage.getItem(RK)||0}catch(e){return 0}}
+function savePos(){if(!RK||!V.duration||!isFinite(V.duration))return;try{const t=V.currentTime;if(t>10&&t<V.duration-30)localStorage.setItem(RK,t|0);else localStorage.removeItem(RK)}catch(e){}}
+$("#pp").onclick=togglePlay;$("#b10").onclick=()=>seek(-10);$("#f10").onclick=()=>seek(10);
+$("#stage").addEventListener("click",e=>{
+  if(e.target.closest("button,#bar"))return;
+  if(sheetOpen()){$("#sheet").classList.remove("open");return}
+  const r=$("#stage").getBoundingClientRect(),x=(e.clientX-r.left)/r.width,n=Date.now();
+  if(n-lt<300){clearTimeout(tt);lt=0;if(x<.35)seek(-10);else if(x>.65)seek(10);else togglePlay();return}
+  lt=n;tt=setTimeout(()=>{UI.classList.contains("on")?UI.classList.remove("on"):showUI()},300);
+});
+const bar=$("#bar"),pct=e=>{const r=bar.getBoundingClientRect();return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))};
+function prev(e){const p=pct(e);$("#pg").style.width=p*100+"%";$("#th").style.left=p*100+"%";$("#cu").textContent=fmt(p*(V.duration||0));showUI()}
+bar.onpointerdown=e=>{drag=true;bar.setPointerCapture(e.pointerId);prev(e)};
+bar.onpointermove=e=>{if(drag)prev(e)};
+bar.onpointerup=e=>{if(drag){drag=false;if(V.duration)V.currentTime=pct(e)*V.duration}};
+V.ontimeupdate=()=>{if(drag||!V.duration)return;const p=V.currentTime/V.duration*100;$("#pg").style.width=p+"%";$("#th").style.left=p+"%";$("#cu").textContent=fmt(V.currentTime)};
+V.onprogress=()=>{if(V.duration&&V.buffered.length)$("#bf").style.width=V.buffered.end(V.buffered.length-1)/V.duration*100+"%"};
+V.onloadedmetadata=()=>{$("#du").textContent=fmt(V.duration);const sp=savedPos();if(sp&&V.duration&&sp<V.duration-30){V.currentTime=sp;flash("Resumed "+fmt(sp),false)}};
+V.onplay=V.onplaying=()=>{$("#pp").textContent="❚❚";$("#spin").hidden=true;showUI()};
+V.onpause=()=>{$("#pp").textContent="▶";UI.classList.add("on");clearTimeout(hideT)};
+V.onwaiting=()=>$("#spin").hidden=false;V.oncanplay=()=>$("#spin").hidden=true;
+V.onvolumechange=()=>$("#mu").textContent=V.muted||!V.volume?"🔇":"🔊";
+$("#mu").onclick=()=>{V.muted=!V.muted;showUI()};
+const SPD=[.5,.75,1,1.25,1.5,2];
+$("#spd").onclick=()=>{const i=(SPD.indexOf(V.playbackRate)+1)%SPD.length;V.playbackRate=SPD[i];$("#spd").textContent=SPD[i]+"×";showUI()};
+const ASP=[["Fit","contain"],["Fill","cover"],["Stretch","fill"]];let ai=0;
+$("#asp").onclick=()=>{ai=(ai+1)%3;V.style.objectFit=ASP[ai][1];$("#asp").textContent=ASP[ai][0];showUI()};
+$("#fs").onclick=async()=>{const el=$("#pl");try{if(document.fullscreenElement){await document.exitFullscreen();screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}else{await(el.requestFullscreen||el.webkitRequestFullscreen).call(el);screen.orientation&&screen.orientation.lock&&screen.orientation.lock("landscape").catch(()=>{})}}catch(e){}showUI()};
+$("#cfg").onclick=()=>{$("#sheet").classList.add("open");UI.classList.add("on");clearTimeout(hideT)};
+$("#shut").onclick=()=>{$("#sheet").classList.remove("open");showUI()};
+document.addEventListener("keydown",e=>{if(!$("#pl").classList.contains("open"))return;
+  if(e.key===" "||e.key==="k"){e.preventDefault();togglePlay()}else if(e.key==="ArrowRight")seek(10);else if(e.key==="ArrowLeft")seek(-10);
+  else if(e.key==="f")$("#fs").click();else if(e.key==="m")$("#mu").click()});
+setInterval(()=>{if(!V.paused)savePos()},5000);
+if("mediaSession" in navigator){const ms=navigator.mediaSession;ms.setActionHandler("play",()=>V.play());ms.setActionHandler("pause",()=>V.pause());ms.setActionHandler("seekbackward",()=>seek(-10));ms.setActionHandler("seekforward",()=>seek(10));V.addEventListener("play",()=>{try{ms.metadata=new MediaMetadata({title:$("#pt").textContent})}catch(e){}})}
+
+// ---- subtitles list ----
+async function getCaps(x){
+  if(x&&Array.isArray(x._caps))return x._caps.slice(0,25);
+  return [];
+}
+
+// ---- one-time cleanup of data left behind by the removed MovieBox provider ----
+(function(){
+  try{
+    if(localStorage.getItem("moviebox_removed_v1"))return;
+    const off=JSON.parse(localStorage.getItem("provOff1")||"[]");
+    if(Array.isArray(off))localStorage.setItem("provOff1",JSON.stringify(off.filter(k=>k!=="moviebox")));
+    const c=JSON.parse(localStorage.getItem("cfg2")||"null");
+    if(c&&typeof c==="object"){delete c.base;delete c.proxy;localStorage.setItem("cfg2",JSON.stringify(c))}
+    localStorage.removeItem("prov_moviebox");
+    localStorage.setItem("moviebox_removed_v1","1");
+  }catch(e){}
+})();
+// ---- one-time cleanup of data left behind by the removed streaming providers (provider keys only) ----
+(function(){
+  try{
+    if(localStorage.getItem("providers_removed_v1"))return;
+    ["vega_sources_v1","vega_installed_v1","vega_enable_all_v2","vega_core4_v1","vega_base_override_v1",
+     "prov_castle","prov_mobile","prov_web","prov_showbox","prov_4k","sb_cookie"].forEach(k=>localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k=>k.indexOf("vega_mod:")===0).forEach(k=>localStorage.removeItem(k));
+    localStorage.setItem("providers_removed_v1","1");
+  }catch(e){}
+  try{if(window.indexedDB)indexedDB.deleteDatabase("vega_modules_v1")}catch(e){}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+name: Build UHD Stream APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Restore Android project folders
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ ! -f FILE_PATH_MANIFEST.txt ]; then
+            echo "ERROR: FILE_PATH_MANIFEST.txt not found"
+            exit 1
+          fi
+
+          while IFS=$'\t' read -r flat_path original_path; do
+            [ -z "$flat_path" ] && continue
+            [ -z "$original_path" ] && continue
+
+            # Skip files already in their original location.
+            if [ "$flat_path" = "$original_path" ]; then
+              echo "Already in correct location: $original_path"
+              continue
+            fi
+
+            if [ ! -f "$flat_path" ]; then
+              echo "ERROR: Missing flattened file: $flat_path"
+              exit 1
+            fi
+
+            mkdir -p "$(dirname "$original_path")"
+
+            cp "$flat_path" "$original_path"
+
+          done < FILE_PATH_MANIFEST.txt
+
+          test -d app
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
+
+          echo "Android project structure restored successfully."
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: UHD-Stream-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
