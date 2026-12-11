@@ -125,10 +125,6 @@ class MainActivity : AppCompatActivity() {
                     c.instanceFollowRedirects = true
                     c.setRequestProperty("User-Agent", UA)
                     c.setRequestProperty("Accept", "application/json, text/html")
-                    if (url.contains("officialmoviebox.com")) {
-                        c.setRequestProperty("Cookie", "token=")
-                        c.setRequestProperty("Referer", "https://officialmoviebox.com/")
-                    }
                     val h = JSONObject(headersJson)
                     h.keys().forEach { k -> c.setRequestProperty(k, h.getString(k)) }
                     status = c.responseCode
@@ -206,7 +202,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // ---- Provider integration (Castle, MovieBox) ----
+        // ---- Provider integration (Castle) ----
         // Each call runs on its own thread and answers through the same window.__nat(id, status, base64)
         // callback as httpGet. ProviderHub never throws; failures come back as {"ok":false,"error":...}.
         @JavascriptInterface
@@ -598,7 +594,7 @@ class MainActivity : AppCompatActivity() {
                     title = o.getString("title"),
                     folder = o.optString("folder", "Movie"),
                     ext = o.optString("ext", "mp4"),
-                    base = o.optString("base", "https://officialmoviebox.com"),
+                    base = o.optString("base", ""),
                     subUrl = o.optString("subUrl", ""),
                     subLang = o.optString("subLang", ""),
                     poster = o.optString("poster", ""),
@@ -831,7 +827,7 @@ class MainActivity : AppCompatActivity() {
                     readTimeout = 25000
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", UA)
-                    // Vega and 4KHDHub streams have no MovieBox base; only send it when set
+                    // Only send Referer/Origin when the stream supplies a base
                     if (task.base.isNotEmpty()) {
                         setRequestProperty("Referer", "${task.base}/")
                         setRequestProperty("Origin", task.base)

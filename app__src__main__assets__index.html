@@ -847,7 +847,7 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
       <div class="set-row">
         <div class="set-row-text">
           <b>Adult Content Lock</b>
-          <small id="strictDesc">Blocks explicit titles and asks before 18+ streams</small>
+          <small id="strictDesc">Warns before playing 18+ titles. XXX content is always hidden</small>
         </div>
         <button class="set-switch on" id="strictBtn" role="switch" aria-checked="true" aria-label="Adult Content Lock"></button>
       </div>
@@ -958,16 +958,17 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 
 <script src="sources.js" defer></script>
 <script>
-const DEF={wp:"",mp:"",base:"https://officialmoviebox.com",proxy:"https://worker.zendax.me/api/moviebox?url={url}"};
+const DEF={wp:"",mp:"",base:"",proxy:""};
 const $=s=>document.querySelector(s);
 let cfg={...DEF};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem("cfg2")||"{}"))}catch(e){}
+// drop any saved MovieBox host / proxy from older versions
+if(/moviebox/i.test(cfg.base||""))cfg.base="";if(/moviebox/i.test(cfg.proxy||""))cfg.proxy="";
 let CATALOG=[],cur=null,page=1,items=[],busy=false,end=false,mode="cat",SEEN_TITLES=new Set();
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 // ---- network: native Android.httpGet -> direct -> proxy ----
 let LOG=[];
-const API_HEADERS={"x-client-info":JSON.stringify({timezone:"Asia/Colombo"}),"x-source":""};
 const NAT=typeof Android!=="undefined"&&Android.httpGet;
 const NP={};window.__nat=(id,status,b64)=>{const p=NP[id];delete NP[id];if(p)p(status,b64)};
 let NID=0;
@@ -979,7 +980,7 @@ async function get(url,extraHeaders={}){
     if(!r.text.trim())throw new Error("Empty response");
     LOG.push("OK  "+url.replace(/^https?:\/\//,"").slice(0,70));return r.text;
   }
-  const tries=[...(cfg.wp?[cfg.wp.replace("{url}",encodeURIComponent(url))]:[]),url,cfg.proxy.replace("{url}",encodeURIComponent(url)),"https://corsproxy.io/?url="+encodeURIComponent(url)];
+  const tries=[...(cfg.wp?[cfg.wp.replace("{url}",encodeURIComponent(url))]:[]),url,...(cfg.proxy?[cfg.proxy.replace("{url}",encodeURIComponent(url))]:[]),"https://corsproxy.io/?url="+encodeURIComponent(url)];
   let last;
   for(const u of tries){
     const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);
@@ -1021,17 +1022,25 @@ async function postFast(url,bodyObj,ms=6000,extraHeaders={}){
 }
 
 // ---- two-tier adult & 18+ screening ----
-// Tier 1 (EXPLICIT_BLOCK): sex, nudity, hot, kiss, erotic, porn -> permanently hidden from catalogue & search.
-// Tier 2 (MATURE_RATING): normal 18+ / R / TV-MA / Horror titles -> kept visible, asks confirmation before playing.
+// Tier 1 (explicit / XXX): porn, erotica, adult-platform titles, XXX / X ratings, provider "adult" flags
+//   -> ALWAYS hidden from catalogue, search and playback. The Adult Content Lock does not change this.
+// Tier 2 (mature 18+, not XXX): 18+ / R / TV-MA / mild sexual themes / Horror
+//   -> always visible and playable; a warning is shown before playing ONLY when the Adult Content Lock is ON.
 let STRICT=true;try{STRICT=localStorage.getItem("safe2")!=="0"}catch(e){}
-const EXPLICIT_GENRE=/\b(erotic|erotica|adult|sexploitation|softcore|hentai|ecchi|nudity|porn)\b/i;
+const EXPLICIT_GENRE=/\b(erotic|erotica|adult|sexploitation|softcore|hentai|porn|porno|xxx)\b/i;
 const genreText=r=>[r.genre,r.genres,r.tags].flat().filter(v=>v!=null).map(String).join(",");
 let PIN="";try{PIN=localStorage.getItem("pin1")||""}catch(e){}
 const askPin=()=>!PIN||prompt("Enter parental PIN")===PIN;
 const VC=(()=>{try{return JSON.parse(localStorage.getItem("vc4")||"{}")}catch(e){return{}}})();
 const nrm=t=>String(t||"").toLowerCase().replace(/\s*,?\s*season\s*\d+.*$/i,"").replace(/\s*[\[(].*?[\])]\s*/g," ").replace(/[^a-z0-9]+/g," ").trim();
-const MATURE_RATING=/^(?:16\+|17\+|18\+?|r18|nc[\s-]?17|tv[\s-]?ma|xxx|r|rx|r\+|explicit|unrated|adults?\s+only|not\s+for\s+minors)$/i;
-const EXPLICIT_WORDS=/\b(sex|sexy|sexual|sexuality|sexually|sexualized|nudity|nude|nudes|naked|hot|kiss|kissing|kisses|erotic|erotica|porn|pornography|hentai|ecchi|nsfw|lust|steamy|sensual|sensuality|sensuous|seduc\w*|intimate|intimacy|topless|striptease|stripper|strip\s*club|bikini|lingerie|fetish|kinky|bdsm|dominatrix|bondage|softcore|hardcore|uncensored|orgy|threesome|incest|taboo|voyeur|peeping|masturbat\w*|foreplay|orgasm\w*|lovemaking|making\s*love|breasts?|boobs|cleavage|prostitut\w*|brothel|escort|call\s*girl|cam\s*girl|camgirl|sugar\s*daddy|sugar\s*baby|milf|cougar|bhabhi|charmsukh|palang\s*tod|ullu|kooku|primeflix|hotshots|nuefliks|bigshots|rabbit\s*movies|altbalaji|alt\s*balaji|gandii?\s*baat|mastram|kamwali|suhaa?graat|devar|jeth|sasur|bhabhiji|nanad|chachi|mausi|auntie|nighty|lust\s*stories|rangrasiya|khwahish|hawas|jism|ashleel|kama\s*sutra|kamasutra|playboy|playgirl|penthouse|hustler|onlyfans|fliz\w*|voovi|besharams|moodx|hitprime|cineprime|showhit|feneo|chikooflix|boommovies|neonx|hotmasti|mirchiplay|kangan|digimovieplex|hotx|365\s*days|fifty\s*shades|nymphomaniac|emmanuelle|caligula|showgirls|swingers|cuckold|yaoi|yuri)\b/i;
+const MATURE_RATING=/^(?:16\+|17\+|18\+?|r18|nc[\s-]?17\+?|tv[\s-]?ma|r|r\+|unrated|not\s+for\s+minors)$/i;
+const XXX_RATING=/^(?:xxx|x|rx|explicit|adults?\s+only)$/i;
+// Explicit (XXX-type) terms. HARD_CORE is checked in every text field (also descriptions); HARD_NAMES only in
+// titles / names / genres / tags so a stray word in a synopsis never hides a normal title.
+const HARD_CORE=/\b(porn|porno|pornography|pornographic|xxx|hentai|erotic|erotica|nsfw|softcore|orgy|threesome|incest|fetish|bdsm|dominatrix|bondage|masturbat\w*|foreplay|orgasm\w*|milf|cam\s*girl|camgirl|cuckold|nymphomaniac|onlyfans)\b/i;
+const HARD_NAMES=/\b(charmsukh|palang\s*tod|gandii?\s*baat|ullu|kooku|primeflix|hotshots|nuefliks|bigshots|rabbit\s*movies|hotmasti|besharams|moodx|hitprime|cineprime|showhit|feneo|chikooflix|boommovies|neonx|mirchiplay|kangan|digimovieplex|hotx|voovi|fliz\w*|playboy|playgirl|uncensored|emmanuelle|caligula)\b/i;
+// Mild / suggestive terms: never hidden. Only used (title + genre) to flag a title as mature so the 18+ warning shows.
+const SOFT_WORDS=/\b(sex|sexy|sexual|sexuality|sexually|nudity|nude|nudes|naked|sensual|sensuality|sensuous|seduc\w*|topless|striptease|stripper|strip\s*club|lingerie|kinky|hardcore|breasts?|boobs|cleavage|prostitut\w*|brothel|escort|call\s*girl|sugar\s*daddy|sugar\s*baby|cougar|lovemaking|making\s*love|swingers|showgirls|365\s*days|fifty\s*shades|ecchi|taboo|voyeur|peeping|lust\s*stories|mastram|kama\s*sutra|kamasutra|altbalaji|alt\s*balaji|bhabhi|bhabhiji|devar|jeth|sasur|nanad|chachi|mausi|auntie|nighty|kamwali|suhaa?graat|hawas|jism|khwahish|rangrasiya|ashleel)\b/i;
 const RATING_KEYS=/^(rating|agerating|contentrating|maturityrating|certification|classification|parentalrating)$/i;
 let HIDDEN=new Set();try{HIDDEN=new Set(JSON.parse(localStorage.getItem("hidden1")||"[]"))}catch(e){}
 
@@ -1039,40 +1048,47 @@ async function checkTitleStatus(title){
   const k=nrm(title);if(!k)return "ok";return VC[k]||"ok";
 }
 function verifyCards(){ /* Screened synchronously via isAllowedTitle; external check runs on openDet only so shelves/search load instantly */ }
-function hasExplicitSignal(value,depth=0,seen=new Set()){
+function hasExplicitSignal(value,depth=0,seen=new Set(),deep=false){
   if(value==null||depth>7)return false;
-  if(typeof value==="string"||typeof value==="number")return EXPLICIT_WORDS.test(String(value));
+  if(typeof value==="string"||typeof value==="number"){const t=String(value);return HARD_CORE.test(t)||(!deep&&HARD_NAMES.test(t))}
   if(typeof value!=="object"||seen.has(value))return false;
   seen.add(value);
   for(const [key,val] of Object.entries(value)){
-    if(/genre|tag|label|title|name|description|content|classif|category/i.test(key)&&hasExplicitSignal(val,depth+1,seen))return true;
-    if(typeof val==="object"&&hasExplicitSignal(val,depth+1,seen))return true;
+    const isDesc=/descr|content|overview|synopsis|plot|summary/i.test(key);
+    if(typeof val==="object"){if(hasExplicitSignal(val,depth+1,seen,deep||isDesc))return true}
+    else if((isDesc||/genre|tag|label|title|name|classif|category/i.test(key))&&hasExplicitSignal(val,depth+1,seen,deep||isDesc))return true;
   }
   return false;
 }
+const RATING_FIELDS=["rating","ageRating","contentRating","maturityRating","certification","classification","parentalRating"];
+const softText=r=>[r.title,r.name,r.origTitle,genreText(r)].filter(v=>v!=null&&v!=="").map(String).join(" , ");
+// Tier 1: explicit / XXX content. Independent of the Adult Content Lock.
+function isExplicitRecord(record){
+  if(!record)return false;
+  if(record.adult===true||record.isAdult===true||record.is_adult===true)return true;
+  for(const k of RATING_FIELDS){if(record[k]!=null&&XXX_RATING.test(String(record[k]).trim()))return true}
+  if(EXPLICIT_GENRE.test(genreText(record)))return true;
+  return hasExplicitSignal(record);
+}
+// Tier 2: 18+ but not XXX. Drives the play warning (shown only while the lock is ON).
 function needsAgeConfirm(record){
   if(!record)return false;
-  for(const k of ["rating","ageRating","contentRating","maturityRating","certification","classification","parentalRating"]){
+  for(const k of RATING_FIELDS){
     if(record[k]!=null&&MATURE_RATING.test(String(record[k]).trim()))return true;
   }
   const g=genreText(record);
   if(/\b(horror|gore|slasher)\b/i.test(g))return true;
-  return false;
+  return SOFT_WORDS.test(softText(record));
 }
 function isAllowedTitle(record,detail){
   if(!record)return false;
   const hk=String(record.id||record.detailPath||"");
   if(hk&&HIDDEN.has(hk))return false;
-  if(!STRICT)return true;
-  if(record.adult===true||record.isAdult===true||record.is_adult===true)return false;
-  if(hasExplicitSignal(record))return false;
-  const g=genreText(record);
-  if(EXPLICIT_GENRE.test(g))return false;
-  return true;
+  return !isExplicitRecord(record);
 }
-const BLOCKED_SEARCH=EXPLICIT_WORDS;
+const BLOCKED_SEARCH={test:t=>HARD_CORE.test(String(t))||HARD_NAMES.test(String(t))};
 
-// ---- Native provider catalogue adapters (Castle + MovieBox only) ----
+// ---- Native provider catalogue adapters (Castle only) ----
 function providerCard(x,provider){
   return {id:String(x.id||""),source:"provider",provider,type:x.isTv?"series":"movie",title:String(x.name||""),
     image:String(x.poster||""),background:String(x.poster||""),genres:Array.isArray(x.genres)?x.genres:[],
@@ -1119,7 +1135,7 @@ function reset(){
 }
 function enabledNativeProviders(){
   let off=[];try{off=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
-  return [{k:"castle",n:"Castle"},{k:"moviebox",n:"MovieBox"}].filter(p=>!off.includes(p.k));
+  return [{k:"castle",n:"Castle"}].filter(p=>!off.includes(p.k));
 }
 
 let LOAD_TOKEN=0;
@@ -1130,9 +1146,9 @@ async function load(){
     let jobs=[];
     if(mode==="search"){
       const term=$("#q").value.trim();
-      if(STRICT&&BLOCKED_SEARCH.test(term)){g.innerHTML='<div class="msg">This search is blocked by the adult-content filter.</div>';busy=false;$("#more").hidden=true;return}
+      if(BLOCKED_SEARCH.test(term)){g.innerHTML='<div class="msg">Explicit adult searches are not supported.</div>';busy=false;$("#more").hidden=true;return}
       const enabled=enabledNativeProviders();
-      if(!enabled.length){g.innerHTML='<div class="msg">Enable MovieBox or Castle in Settings → Stream providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
+      if(!enabled.length){g.innerHTML='<div class="msg">Enable Castle in Settings → Stream providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
       jobs=enabled.map(p=>nativeSearch(p.k,term));
       const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
       g.innerHTML="";let all=[];
@@ -1140,7 +1156,7 @@ async function load(){
       const clean=dedupeCards(all);items=clean;draw(clean);if(!clean.length)g.innerHTML='<div class="msg">No results from enabled providers.'+esc(provWhy())+'</div>';
       end=true;busy=false;$("#more").hidden=true;return;
     }
-    // Browse the two native provider catalogues only.
+    // Browse the native Castle catalogue only.
     const enabled=enabledNativeProviders();
     if(cur.kind==="discover"||cur.kind==="movies"||cur.kind==="series"||cur.kind==="anime"){
       jobs=enabled.map(p=>provCall("provCatalogue",p.k,cur.kind,page));
@@ -1159,7 +1175,7 @@ async function load(){
       }
     }
     if(!added&&items.length===0){
-      const msg=!enabled.length?"Enable MovieBox or Castle in Settings → Stream providers.":
+      const msg=!enabled.length?"Enable Castle in Settings → Stream providers.":
         "No titles returned from enabled providers."+esc(provWhy());
       $("#shelves").innerHTML=`<div class="msg">${msg}</div>`;end=true
     }
@@ -1225,7 +1241,7 @@ document.addEventListener("click",e=>{
 });
 $("#grid").onclick=e=>{const c=e.target.closest(".c");if(c)openDet(items[c.dataset.i])};
 
-// ---- Provider-native detail view (MovieBox / Castle) ----
+// ---- Provider-native detail view (Castle) ----
 async function openDet(it){
   $("#det").classList.add("open");history.pushState({d:1},"");
   $("#det").scrollTop=0;
@@ -1237,13 +1253,13 @@ async function openDet(it){
     if(!m||!m.name)throw new Error("No detail data found");
     if(!isAllowedTitle({...m,title:m.name||it.title},true)){
       $("#det").classList.remove("open");
-      alert("This title was blocked by the strict adult-content filter.");
+      alert("This title contains explicit adult content and is not available.");
       return;
     }
-    const tStatus=STRICT?await checkTitleStatus(m.name||it.title):"ok";
+    const tStatus=await checkTitleStatus(m.name||it.title);
     if(tStatus==="block"){
       $("#det").classList.remove("open");
-      alert("Blocked: contains explicit adult content.");
+      alert("This title contains explicit adult content and is not available.");
       return;
     }
     if(tStatus==="mature"||needsAgeConfirm(m))it._mature=true;
@@ -1450,9 +1466,9 @@ let hls=null,dash=null,SRC=[],cap=0,PB=null,CUR=0;
 
 
 
-// ---- streaming providers: Castle, MovieBox (native Kotlin, via the Android bridge) ----
+// ---- streaming providers: Castle (native Kotlin, via the Android bridge) ----
 // Each provider is searched and resolved independently; one failing never affects the others.
-const PROVS=[{k:"castle",n:"Castle"},{k:"moviebox",n:"MovieBox"}];
+const PROVS=[{k:"castle",n:"Castle"}];
 const PROV_ERR={};
 const provWhy=()=>{const e=Object.entries(PROV_ERR).filter(([,v])=>v).slice(-2);return e.length?" "+e.map(([k,v])=>provLabel(k)+": "+v).join(" · "):""};
 function provCall(method,...args){
@@ -1536,7 +1552,7 @@ async function play(se,ep){
     return;
   }
   if(STRICT&&D.mature&&!window.__resumeAt){
-    if(!confirm(`18+ / Mature Content Warning\n\n"${D.title}" is rated 18+ / Mature (e.g. Horror or Thriller). Do you want to continue playing?`))return;
+    if(!confirm(`18+ / Mature Content Warning\n\n"${D.title}" is rated 18+ / Mature. Do you want to continue playing?`))return;
     if(PIN&&!askPin())return;
   }
   LASTPLAY={se,ep};
@@ -2254,16 +2270,8 @@ async function dlProbeSizes(ctx,tok){
   };
   await Promise.all([worker(),worker(),worker()]);
 }
-// MovieBox "caption" endpoint — the only provider that has a separate subtitle call. Takes the provider
-// explicitly (the old path wrote the global PB, which another flow could change while the request ran).
-async function dlProviderCaps(v,x){
-  if(!v||v.provider!=="web")return [];
-  const s=x._src||{};if(!s.id||!s.format||!v.subjectId||!v.detailPath)return [];
-  const j=JSON.parse(await get(cfg.base+"/wefeed-h5api-bff/subject/caption?"+new URLSearchParams({format:s.format,id:s.id,subjectId:v.subjectId,detailPath:v.detailPath}),API_HEADERS));
-  const caps=(j&&j.data&&j.data.captions);
-  if(!Array.isArray(caps))DLN.diag(DLN.idOf(v),"subtitles","caption response has no captions array",j);
-  return DLN.subsOf({subtitles:(caps||[]).filter(c=>c&&c.url).slice(0,25).map(c=>({url:c.url,lang:c.lan,label:c.lanName||c.lan}))},"provider");
-}
+// Provider subtitle lookup: streams carry their own subtitle tracks (x._caps / x.subtitles), so there is no separate call.
+async function dlProviderCaps(v,x){return []}
 async function dlLoadSubs(ctx,tok){
   const x=ctx.streams[ctx.si];ctx.subs=[];ctx.sub=-1;ctx.subsErr="";
   if(!x){renderSubs();return}
@@ -2466,9 +2474,9 @@ const strictLabel=()=>{
   const b=$("#strictBtn");
   b.classList.toggle("on",STRICT);
   b.setAttribute("aria-checked",STRICT?"true":"false");
-  $("#strictDesc").textContent=STRICT?"Blocks explicit titles and asks before 18+ streams":"Off — all catalogue titles are visible";
+  $("#strictDesc").textContent=STRICT?"Warns before playing 18+ titles. XXX content is always hidden":"Off — no 18+ warnings. XXX content stays hidden";
 };
-$("#strictBtn").onclick=()=>{if(STRICT&&!askPin())return;if(STRICT&&!PIN&&!confirm("Turn OFF the adult-content lock? Adult titles will become visible. Tip: set a Parental PIN first so only you can change this."))return;STRICT=!STRICT;try{localStorage.setItem("safe2",STRICT?"1":"0")}catch(e){}strictLabel();reset()};
+$("#strictBtn").onclick=()=>{if(STRICT&&!askPin())return;if(STRICT&&!PIN&&!confirm("Turn OFF the adult-content lock? 18+ titles will play without a warning. Explicit XXX content stays hidden either way. Tip: set a Parental PIN first so only you can change this."))return;STRICT=!STRICT;try{localStorage.setItem("safe2",STRICT?"1":"0")}catch(e){}strictLabel();reset()};
 strictLabel();
 const pinLabel=()=>{
   $("#pinDesc").textContent=PIN?"PIN active — required to open Settings":"Not set — anyone can change safety settings";
@@ -2535,12 +2543,21 @@ if("mediaSession" in navigator){const ms=navigator.mediaSession;ms.setActionHand
 // ---- subtitles list ----
 async function getCaps(x){
   if(x&&Array.isArray(x._caps))return x._caps.slice(0,25);
-  if(!PB||PB.provider!=="web"||!x||!x.id||!x.format||!PB.subjectId||!PB.detailPath)return [];
-  const p=new URLSearchParams({format:x.format,id:x.id,subjectId:PB.subjectId,detailPath:PB.detailPath});
-  const j=JSON.parse(await get(cfg.base+"/wefeed-h5api-bff/subject/caption?"+p,API_HEADERS));
-  return((j.data&&j.data.captions)||[]).filter(c=>c.url).slice(0,25);
+  return [];
 }
 
+// ---- one-time cleanup of data left behind by the removed MovieBox provider ----
+(function(){
+  try{
+    if(localStorage.getItem("moviebox_removed_v1"))return;
+    const off=JSON.parse(localStorage.getItem("provOff1")||"[]");
+    if(Array.isArray(off))localStorage.setItem("provOff1",JSON.stringify(off.filter(k=>k!=="moviebox")));
+    const c=JSON.parse(localStorage.getItem("cfg2")||"null");
+    if(c&&typeof c==="object"){delete c.base;delete c.proxy;localStorage.setItem("cfg2",JSON.stringify(c))}
+    localStorage.removeItem("prov_moviebox");
+    localStorage.setItem("moviebox_removed_v1","1");
+  }catch(e){}
+})();
 // ---- one-time cleanup of data left behind by the removed streaming providers (provider keys only) ----
 (function(){
   try{

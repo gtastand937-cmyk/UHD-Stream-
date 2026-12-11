@@ -17,7 +17,6 @@ import org.json.JSONObject
 object ProviderHub {
     private const val TAG = "ProviderHub"
     const val CASTLE = "castle"
-    const val MOVIEBOX = "moviebox"
 
     @Volatile private var ready = false
     @Volatile private var appCtx: Context? = null
@@ -28,7 +27,8 @@ object ProviderHub {
         appCtx = context.applicationContext
         // drop the episode cache left behind by the removed MX Player provider
         try { context.applicationContext.deleteSharedPreferences("mxplayer_ep_cache") } catch (_: Throwable) {}
-        try { MovieBoxClient.init(context.applicationContext) } catch (t: Throwable) { Log.w(TAG, "MB init: ${t.message}") }
+        // drop data left behind by the removed MovieBox provider
+        try { context.applicationContext.deleteSharedPreferences("uhd_prov_moviebox") } catch (_: Throwable) {}
         ready = true
     }
 
@@ -81,23 +81,13 @@ object ProviderHub {
                     out.put(cand(s.id, s.name, s.year, s.isTvShow, s.poster, langs.map { lang(it.resourceId, it.name) }))
                 }
             }
-            MOVIEBOX -> {
-                MovieBoxClient.search(title).filter { filterSubject(it.name, it.year, it.isTv, title, year, isTv) }.take(2).forEach { h ->
-                    val langs = try { MovieBoxClient.languages(h.id) } catch (_: Throwable) { emptyList() }
-                    out.put(cand(h.id, h.name, h.year, h.isTv, h.poster, langs.map { lang(it.resourceId, it.name) })
-                        .put("adult", h.adult).put("rating", h.rating).put("genres", JSONArray(h.genres)))
-                }
-            }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
         val result = JSONObject().put("ok", true).put("items", out)
-        if (provider == MOVIEBOX && out.length() == 0) {
-            MovieBoxClient.lastError?.let { result.put("providerError", it) }
-        }
         result.toString()
     }
 
-    /** Browse both native provider catalogues; no third-party metadata catalogue is consulted. */
+    /** Browse the native Castle catalogue; no third-party metadata catalogue is consulted. */
     fun catalogue(provider: String, category: String, page: Int): String = guarded {
         val sections = JSONArray()
         when (provider) {
@@ -116,28 +106,9 @@ object ProviderHub {
                         .put("type", sec.type).put("items", cards))
                 }
             }
-            MOVIEBOX -> {
-                val cards = JSONArray()
-                MovieBoxClient.catalogue(category, page).forEach { h ->
-                    cards.put(JSONObject().put("id", h.id).put("name", h.name)
-                        .put("year", h.year).put("isTv", h.isTv).put("poster", h.poster)
-                        .put("description", "").put("adult", h.adult).put("rating", h.rating)
-                        .put("genres", JSONArray(h.genres)))
-                }
-                if (cards.length() > 0) sections.put(JSONObject()
-                    .put("title", when (category) {
-                        "movies" -> "MovieBox Movies"
-                        "series" -> "MovieBox Series"
-                        "anime" -> "MovieBox Anime"
-                        else -> "MovieBox Discover"
-                    }).put("type", "MOVIEBOX_SECTION").put("items", cards))
-            }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
         val result = JSONObject().put("ok", true).put("sections", sections)
-        if (provider == MOVIEBOX && sections.length() == 0) {
-            MovieBoxClient.lastError?.let { result.put("providerError", it) }
-        }
         result.toString()
     }
 
@@ -160,16 +131,6 @@ object ProviderHub {
                         langs = langName(resourceId), size = ""))
                 }
                 info.subTitleList.forEach { subs.put(subJson(it.url, it.language, it.language)) }
-            }
-            MOVIEBOX -> {
-                val r = MovieBoxClient.streams(subjectId, isTv == 1, se, ep, resourceId.ifBlank { null })
-                r.streams.forEach { s ->
-                    val hdr = JSONObject().put("User-Agent", "MovieBox/4.0.02 (Android 14; Pixel 6)")
-                    if (s.cookie.isNotBlank()) hdr.put("Cookie", s.cookie)
-                    streams.put(streamJson(s.url, hint = s.format, quality = if (s.height > 0) "${s.height}p" else "Auto",
-                        name = "MovieBox ${if (s.height > 0) "${s.height}p" else "Auto"}", headers = hdr, langs = langName(resourceId), size = s.size))
-                }
-                r.subs.forEach { subs.put(subJson(it.first, it.second, it.third)) }
             }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }

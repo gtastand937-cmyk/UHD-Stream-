@@ -11,7 +11,6 @@ app__src__main__java__com__moviebox__app__PlayerActivity.kt	app/src/main/java/co
 app__src__main__java__com__moviebox__app__providers__AppDohDns.kt	app/src/main/java/com/moviebox/app/providers/AppDohDns.kt
 app__src__main__java__com__moviebox__app__providers__CastleNetworkClient.kt	app/src/main/java/com/moviebox/app/providers/CastleNetworkClient.kt
 app__src__main__java__com__moviebox__app__providers__LocalPlaylistServer.kt	app/src/main/java/com/moviebox/app/providers/LocalPlaylistServer.kt
-app__src__main__java__com__moviebox__app__providers__MovieBoxClient.kt	app/src/main/java/com/moviebox/app/providers/MovieBoxClient.kt
 app__src__main__java__com__moviebox__app__providers__ProviderHub.kt	app/src/main/java/com/moviebox/app/providers/ProviderHub.kt
 app__src__main__java__com__moviebox__app__providers__ProviderModels.kt	app/src/main/java/com/moviebox/app/providers/ProviderModels.kt
 app__src__main__res__drawable-nodpi__ic_launcher_fg.png	app/src/main/res/drawable-nodpi/ic_launcher_fg.png

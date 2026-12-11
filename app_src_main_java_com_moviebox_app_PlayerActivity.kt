@@ -63,7 +63,7 @@ class PlayerActivity : AppCompatActivity() {
         val detailPath: String,
         val fallbackSubjectId: String,
         val fallbackDetailPath: String,
-        val provider: String = "web",
+        val provider: String = "",
         val pname: String = "",   // provider display name (e.g. "UHDMovies")
         val pkey: String = ""     // stable provider key used to group versions
     )
@@ -86,7 +86,7 @@ class PlayerActivity : AppCompatActivity() {
     private val urlHeaders = HashMap<String, Map<String, String>>()
     // Extra display info per stream URL (file name, size, provider, Dolby/HDR tags, container)
     private val srcInfo = HashMap<String, JSONObject>()
-    private var base = "https://officialmoviebox.com"
+    private var base = ""
     private var title = ""
     private var baseTitle = ""
     private var isMovie = false
@@ -161,7 +161,7 @@ class PlayerActivity : AppCompatActivity() {
         else -> emptyMap()
     }
 
-    // Provider-supplied headers win; the MovieBox header variants stay as the retry ladder.
+    // Provider-supplied headers win; the generic header variants stay as the retry ladder.
     private fun headersFor(url: String?): Map<String, String> {
         val own = if (url != null) urlHeaders[url].orEmpty() else emptyMap()
         return if (own.isNotEmpty() && vi == 0) own else variantHeaders(vi) + own
@@ -175,7 +175,7 @@ class PlayerActivity : AppCompatActivity() {
             detailPath = o.optString("detailPath", detailPath),
             fallbackSubjectId = o.optString("fallbackSubjectId", ""),
             fallbackDetailPath = o.optString("fallbackDetailPath", ""),
-            provider = o.optString("provider", "web"),
+            provider = o.optString("provider", ""),
             pname = o.optString("pname", ""),
             pkey = o.optString("pkey", "")
         )
@@ -524,180 +524,20 @@ class PlayerActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun httpGetJson(urlStr: String, referer: String): JSONObject? {
-        return try {
-            val c = URL(urlStr).openConnection() as HttpURLConnection
-            c.connectTimeout = 15000
-            c.readTimeout = 20000
-            c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", UA)
-            c.setRequestProperty("Accept", "application/json, text/html")
-            c.setRequestProperty("Cookie", "token=")
-            c.setRequestProperty("Referer", referer)
-            c.setRequestProperty("x-client-info", """{"timezone":"Asia/Colombo"}""")
-            c.setRequestProperty("x-source", "")
-            val code = c.responseCode
-            val stream = if (code in 200..299) c.inputStream else c.errorStream
-            val txt = stream?.bufferedReader()?.readText() ?: ""
-            if (code in 200..299 && txt.isNotEmpty()) JSONObject(txt) else null
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun parseQual(resStr: String): Int {
-        val allowed = setOf(360, 480, 720, 1080, 2160)
-        return resStr.split(",")
-            .mapNotNull { it.trim().toIntOrNull() }
-            .filter { it in allowed }
-            .maxOrNull() ?: 0
-    }
-
-    private fun parseType(format: String, url: String): String {
-        val f = format.uppercase()
-        val u = url.substringBefore("?").lowercase()
-        return when {
-            f == "HLS" || f == "M3U8" || u.endsWith(".m3u8") -> "m3u8"
-            f == "DASH" || f == "MPD" || u.endsWith(".mpd") -> "mpd"
-            f == "SS" || u.endsWith(".ism") || u.contains(".ism/") -> "ism"
-            else -> "mp4"
-        }
-    }
-
-    private fun requestPlayForDub(subjectId: String, dp: String, withEp: Boolean, provider: String = "web"): List<Triple<Triple<String, String, Int>, String, String>> {
-        if (provider == "mobile") {
-            if (subjectId.isEmpty()) return emptyList()
-            val seVal = if (seasonNum > 0) seasonNum else 1
-            val epVal = if (episodeNum > 0) episodeNum else 1
-            val inner = "/wefeed-mobile-bff/subject-api/resource?subjectId=${Uri.encode(subjectId)}&page=1&perPage=30&all=0&startPosition=$epVal&endPosition=$epVal&pagerMode=0&resolution=1080&se=$seVal&epFrom=$epVal"
-            val j = httpGetJson("https://worker.zendax.me/api/moviebox?url=${Uri.encode(inner)}", "$base/") ?: return emptyList()
-            val arr = j.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
-            val out = ArrayList<Triple<Triple<String, String, Int>, String, String>>()
-            for (i in 0 until arr.length()) {
-                val item = arr.optJSONObject(i) ?: continue
-                val u = item.optString("resourceLink", "")
-                if (u.isEmpty()) continue
-                val t = parseType(item.optString("format", ""), u)
-                val q = item.optInt("resolution", 0).let { if (it > 0) it else parseQual(item.optString("resolutions", "")) }
-                out.add(Triple(Triple(u, t, q), "", ""))
-            }
-            return out.sortedWith(compareByDescending<Triple<Triple<String, String, Int>, String, String>> { it.first.third }.thenBy { it.first.second == "mpd" })
-        }
-        if (subjectId.isEmpty() || dp.isEmpty()) return emptyList()
-        val qs = StringBuilder("subjectId=${Uri.encode(subjectId)}&detailPath=${Uri.encode(dp)}")
-        if (withEp && seasonNum > 0) {
-            qs.append("&se=$seasonNum&ep=${episodeNum.coerceAtLeast(1)}")
-        }
-        val ref = "$base/movies/$dp?id=${Uri.encode(subjectId)}&type=${Uri.encode("/movie/detail")}&detailSe=${if (seasonNum > 0) seasonNum else ""}&detailEp=${if (seasonNum > 0) episodeNum.coerceAtLeast(1) else ""}&lang=en"
-        val j = httpGetJson("$base/wefeed-h5api-bff/subject/play?$qs", ref) ?: return emptyList()
-        if (j.optInt("code", -1) != 0) return emptyList()
-        val data = j.optJSONObject("data") ?: return emptyList()
-        if (!data.optBoolean("hasResource", true)) return emptyList()
-
-        val rawItems = ArrayList<JSONObject>()
-        for (key in arrayOf("streams", "hls", "dash")) {
-            val arr = data.optJSONArray(key) ?: continue
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                if (obj.optString("url").isNotEmpty() && !obj.optBoolean("vipLocked", false)) {
-                    rawItems.add(obj)
-                }
-            }
-        }
-        return rawItems.map { obj ->
-            val u = obj.getString("url")
-            val fmt = obj.optString("format", "")
-            val t = parseType(fmt, u)
-            val q = parseQual(obj.optString("resolutions", ""))
-            val id = obj.optString("id", "")
-            Triple(Triple(u, t, q), fmt, id)
-        }.sortedWith(compareByDescending<Triple<Triple<String, String, Int>, String, String>> { it.first.third }
-            .thenBy { it.first.second == "mpd" })
-    }
-
     private fun switchDubInPlace(which: Int) {
         if (switchingDub) return
         val ver = dubVers.getOrNull(which)
-        if (ver != null && (ver.subjectId.isEmpty() || (ver.provider != "web" && ver.provider != "mobile")) &&
-            MainActivity.instance != null
-        ) {
-            // Vega / Castle / ShowBox / 4KHDHub: streams are resolved by the page's provider engine.
+        if (ver != null && MainActivity.instance != null) {
+            // Castle / add-on streams are resolved by the page's provider engine.
             // Ask it from here so the player never has to close.
             switchViaJs(which, ver)
             return
         }
-        if (ver == null || ver.subjectId.isEmpty() || (ver.provider != "web" && ver.provider != "mobile")) {
-            // Fallback to legacy return if dubVers weren't provided
-            setResult(RESULT_OK, Intent()
-                .putExtra("dub", which)
-                .putExtra("pos", player?.currentPosition ?: 0L))
-            finish()
-            return
-        }
-
-        switchingDub = true
-        val at = player?.currentPosition ?: 0L
-        player?.pause()
-        showLoading("Switching to ${nameOf(ver)}…")
-
-        thread {
-            var found = requestPlayForDub(ver.subjectId, ver.detailPath, true, ver.provider)
-            var usedSubjectId = ver.subjectId
-            var usedDetailPath = ver.detailPath
-
-            if (found.isEmpty() && ver.fallbackSubjectId.isNotEmpty()) {
-                val fbDp = ver.fallbackDetailPath.ifEmpty { ver.detailPath }
-                found = requestPlayForDub(ver.fallbackSubjectId, fbDp, true, ver.provider)
-                usedSubjectId = ver.fallbackSubjectId
-                usedDetailPath = fbDp
-            }
-            if (found.isEmpty()) {
-                found = requestPlayForDub(ver.subjectId, ver.detailPath, false, ver.provider)
-                usedSubjectId = ver.subjectId
-                usedDetailPath = ver.detailPath
-            }
-
-            val newSubs = if (found.isNotEmpty() && found[0].second.isNotEmpty() && found[0].third.isNotEmpty()) {
-                val capUrl = "$base/wefeed-h5api-bff/subject/caption?format=${Uri.encode(found[0].second)}&id=${Uri.encode(found[0].third)}&subjectId=${Uri.encode(usedSubjectId)}&detailPath=${Uri.encode(usedDetailPath)}"
-                val cj = httpGetJson(capUrl, "$base/")
-                val arr = cj?.optJSONObject("data")?.optJSONArray("captions")
-                if (arr != null) {
-                    (0 until minOf(arr.length(), 25)).mapNotNull { idx ->
-                        val c = arr.optJSONObject(idx) ?: return@mapNotNull null
-                        val cu = c.optString("url", "")
-                        if (cu.isEmpty()) null else Triple(
-                            cu,
-                            c.optString("lan", "und"),
-                            c.optString("lanName", c.optString("lan", "Subtitle"))
-                        )
-                    }
-                } else emptyList()
-            } else emptyList()
-
-            runOnUiThread {
-                switchingDub = false
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                if (found.isEmpty()) {
-                    hideLoading()
-                    notifyError("Couldn't load ${nameOf(ver)} (${ver.lang}): the provider returned no streams for this title. Staying on the current source.")
-                    player?.play()
-                    return@runOnUiThread
-                }
-                pendingRevert = Revert(sources, subs, dubIdx, detailPath)
-                dubIdx = which
-                detailPath = usedDetailPath
-                sources = found.map { it.first }
-                dubFilter = null
-                if (newSubs.isNotEmpty()) subs = newSubs
-                rebuildOrder()
-                oi = 0
-                si = order[0]
-                vi = 0
-                busyRetries = 0
-                Toast.makeText(this, "Dub: ${ver.lang}", Toast.LENGTH_SHORT).show()
-                load(at)
-            }
-        }
+        // Fallback to legacy return if dubVers weren't provided
+        setResult(RESULT_OK, Intent()
+            .putExtra("dub", which)
+            .putExtra("pos", player?.currentPosition ?: 0L))
+        finish()
     }
 
     // Switch provider/dub in place for providers whose streams are resolved by the page (JS) engine.
@@ -771,83 +611,12 @@ class PlayerActivity : AppCompatActivity() {
         if (switchingDub) return
         val idx = episodesList.indexOfFirst { it.first == seasonNum && it.second == episodeNum }
         if (idx < 0 || idx >= episodesList.size - 1) return
-        val (nextSe, nextEp) = episodesList[idx + 1]
         val ver = dubVers.getOrNull(dubIdx) ?: dubVers.firstOrNull()
-        val subjId = ver?.subjectId ?: ""
-        val dp = ver?.detailPath?.ifEmpty { detailPath } ?: detailPath
-        if (ver?.provider == "vega" || (ver != null && ver.provider != "web" && ver.provider != "mobile")) {
+        if (ver != null) {
             Toast.makeText(this, "Go back and pick the next episode from the list", Toast.LENGTH_LONG).show()
             return
         }
-        if (subjId.isEmpty() || dp.isEmpty()) {
-            Toast.makeText(this, "Episode info unavailable", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        switchingDub = true
-        player?.pause()
-        say("Loading S$nextSe E$nextEp…")
-
-        thread {
-            val prevSe = seasonNum
-            val prevEp = episodeNum
-            seasonNum = nextSe
-            episodeNum = nextEp
-
-            var found = requestPlayForDub(subjId, dp, true, ver?.provider ?: "web")
-            var usedSubjectId = subjId
-            var usedDetailPath = dp
-
-            if (found.isEmpty() && ver != null && ver.fallbackSubjectId.isNotEmpty()) {
-                val fbDp = ver.fallbackDetailPath.ifEmpty { dp }
-                found = requestPlayForDub(ver.fallbackSubjectId, fbDp, true, ver.provider)
-                usedSubjectId = ver.fallbackSubjectId
-                usedDetailPath = fbDp
-            }
-
-            val newSubs = if (found.isNotEmpty() && found[0].second.isNotEmpty() && found[0].third.isNotEmpty()) {
-                val capUrl = "$base/wefeed-h5api-bff/subject/caption?format=${Uri.encode(found[0].second)}&id=${Uri.encode(found[0].third)}&subjectId=${Uri.encode(usedSubjectId)}&detailPath=${Uri.encode(usedDetailPath)}"
-                val cj = httpGetJson(capUrl, "$base/")
-                val arr = cj?.optJSONObject("data")?.optJSONArray("captions")
-                if (arr != null) {
-                    (0 until minOf(arr.length(), 25)).mapNotNull { cIdx ->
-                        val c = arr.optJSONObject(cIdx) ?: return@mapNotNull null
-                        val cu = c.optString("url", "")
-                        if (cu.isEmpty()) null else Triple(
-                            cu,
-                            c.optString("lan", "und"),
-                            c.optString("lanName", c.optString("lan", "Subtitle"))
-                        )
-                    }
-                } else emptyList()
-            } else emptyList()
-
-            runOnUiThread {
-                switchingDub = false
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                if (found.isEmpty()) {
-                    seasonNum = prevSe
-                    episodeNum = prevEp
-                    info.visibility = View.GONE
-                    Toast.makeText(this, "Couldn't load S$nextSe E$nextEp", Toast.LENGTH_SHORT).show()
-                    player?.play()
-                    return@runOnUiThread
-                }
-                detailPath = usedDetailPath
-                title = "$baseTitle · S$nextSe E$nextEp"
-                titleView.text = title
-                updateNextEpBtn()
-                sources = found.map { it.first }
-                dubFilter = null
-                subs = newSubs
-                rebuildOrder()
-                oi = 0
-                si = order[0]
-                vi = 0
-                busyRetries = 0
-                load(0L)
-            }
-        }
+        Toast.makeText(this, "Episode info unavailable", Toast.LENGTH_SHORT).show()
     }
 
     // ---------- selection dialogs (selected row is gold) ----------
@@ -942,8 +711,6 @@ class PlayerActivity : AppCompatActivity() {
         if (v.pname.isNotEmpty()) return v.pname
         return when (v.provider) {
             "castle" -> "Castle"
-            "web" -> "MovieBox"
-            "mobile" -> "MovieBox Mobile"
             "showbox" -> "Showbox"
             "4khdhub" -> "4KHDHub"
             "vega" -> v.lang.substringBefore(" (Vega)")

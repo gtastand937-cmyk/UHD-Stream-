@@ -4,7 +4,7 @@
 function loadJson(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return v==null?fallback:v}catch(e){return fallback}}
 function saveJson(key,v){try{localStorage.setItem(key,JSON.stringify(v));return true}catch(e){return false}}
 
-const OFF=new Set(loadJson("provOff1",[]));
+const OFF=new Set((loadJson("provOff1",[])||[]).filter(k=>k!=="moviebox"));
 let ADDONS=loadJson("addons1",[]);
 const addonKey=a=>"stremio:"+a.url;
 function provLabel(k){
@@ -100,7 +100,10 @@ if($("#addonAdd")) $("#addonAdd").onclick=async()=>{
 let LISTS=loadJson("m3u1",[]);          // {id,name,url} or {id,name,text}
 let LIST_ID="",CHANNELS=[],SHOWN=0,SHOW_MAX=200,LIVE_REQ=0;
 const liveMsg=t=>{$("#liveMsg").textContent=t||""};
-const channelAllowed=c=>!STRICT||!/\b(xxx|18\+|adults?|porn\w*|erotic\w*)(?![a-z0-9])/i.test(c.name+" "+c.group);
+// XXX / porn / erotic channels are always dropped; generic "18+" / "adult" groups are dropped only while the lock is ON.
+const channelAllowed=c=>{const n=c.name+" "+c.group;
+  if(/\b(xxx|porn\w*|erotic\w*)(?![a-z0-9])/i.test(n))return false;
+  return !STRICT||!/\b(18\+|adults?)(?![a-z0-9])/i.test(n)};
 
 function openLive(){
   renderTabs();

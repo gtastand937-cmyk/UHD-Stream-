@@ -1,0 +1,19 @@
+UHD Stream - MovieBox removal and adult-filter rework
+
+MovieBox removal
+- Deleted providers/MovieBoxClient.kt and every MOVIEBOX branch in ProviderHub (search, catalogue, streams).
+- Settings > Stream providers, catalogue browsing, search and stream resolution now use Castle only.
+- Removed the legacy MovieBox "web"/"mobile" playback path in PlayerActivity, the officialmoviebox.com
+  header injection and default base in MainActivity, and the MovieBox proxy/caption code in the web UI.
+- One-time cleanup drops the stored "moviebox" off-switch, saved MovieBox host/proxy and the
+  uhd_prov_moviebox preferences on next launch.
+- The Android package name (com.moviebox.app) is only an identifier and was left unchanged.
+
+Adult content
+- XXX-type content (porn/erotica terms, adult-platform titles, XXX/X ratings, provider adult flags) is ALWAYS
+  hidden from catalogue, search and playback, whether the Adult Content Lock is on or off.
+- 18+ content that is not XXX (18+/R/TV-MA/NC-17, Horror, mild sexual themes) is always visible and playable.
+- The "18+ / Mature Content Warning" before playback appears only while the Adult Content Lock is ON.
+- Live TV: xxx/porn/erotic channels are always dropped; generic 18+/adult groups only while the lock is ON.
+
+Build verification: NOT RUN here (no Gradle). Run the GitHub Actions workflow to compile.
