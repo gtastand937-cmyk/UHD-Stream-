@@ -24,37 +24,65 @@ jobs:
           set -euo pipefail
 
           if [ ! -f FILE_PATH_MANIFEST.txt ]; then
-            echo "ERROR: FILE_PATH_MANIFEST.txt not found"
+            echo "ERROR: FILE_PATH_MANIFEST.txt not found in repository root"
+            pwd
+            ls -la
             exit 1
           fi
 
-          while IFS=$'\t' read -r flat_path original_path; do
-            [ -z "$flat_path" ] && continue
-            [ -z "$original_path" ] && continue
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import shutil
 
-            # Skip files already in their original location.
-            if [ "$flat_path" = "$original_path" ]; then
-              echo "Already in correct location: $original_path"
-              continue
-            fi
+          manifest = Path("FILE_PATH_MANIFEST.txt")
+          restored = 0
 
-            if [ ! -f "$flat_path" ]; then
-              echo "ERROR: Missing flattened file: $flat_path"
-              exit 1
-            fi
+          for line_number, raw in enumerate(manifest.read_text(encoding="utf-8").splitlines(), 1):
+              if not raw.strip():
+                  continue
 
-            mkdir -p "$(dirname "$original_path")"
+              # Current manifest format: original/path <- flattened_filename
+              if "<-" in raw:
+                  destination_text, source_text = raw.split("<-", 1)
+                  destination = Path(destination_text.strip())
+                  source = Path(source_text.strip())
+              # Also accept tab-separated: flattened_filename<TAB>original/path
+              elif "\\t" in raw:
+                  source_text, destination_text = raw.split("\\t", 1)
+                  source = Path(source_text.strip())
+                  destination = Path(destination_text.strip())
+              else:
+                  raise SystemExit(
+                      f"Invalid manifest line {line_number}: {raw!r}. "
+                      "Expected 'original/path <- flattened_filename' or tab-separated paths."
+                  )
 
-            cp "$flat_path" "$original_path"
+              if source == destination:
+                  if not source.is_file():
+                      raise SystemExit(f"Required file is missing (line {line_number}): {source}")
+                  continue
 
-          done < FILE_PATH_MANIFEST.txt
+              if not source.is_file():
+                  raise SystemExit(f"Flattened source file is missing (line {line_number}): {source}")
 
-          test -d app
-          test -f settings.gradle.kts
-          test -f app/build.gradle.kts
-          test -f app/src/main/AndroidManifest.xml
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(source, destination)
+              restored += 1
 
-          echo "Android project structure restored successfully."
+          print(f"Restored {restored} files from {manifest}")
+
+          required = [
+              Path("app"),
+              Path("settings.gradle.kts"),
+              Path("app/build.gradle.kts"),
+              Path("app/src/main/AndroidManifest.xml"),
+          ]
+          for path in required:
+              if not path.exists():
+                  raise SystemExit(f"Android project structure is incomplete: missing {path}")
+
+          print("Android project structure restored successfully.")
+          PYCODE
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -77,3 +105,4 @@ jobs:
           name: UHD-Stream-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          
