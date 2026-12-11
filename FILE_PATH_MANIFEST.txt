@@ -48,3 +48,5 @@ reference/provider-reference__movieBoxWeb__settings.ts  <-  provider-reference__
 reference/provider-reference__movieBoxWeb__stream.ts  <-  provider-reference__movieBoxWeb__stream.ts
 reference/provider-reference__movieBoxWeb__utils.ts  <-  provider-reference__movieBoxWeb__utils.ts
 MOVIEBOX_WEB_INTEGRATION_NOTES.txt  <-  MOVIEBOX_WEB_INTEGRATION_NOTES.txt
+
+app/src/main/assets/tv.js  <-  app__src__main__assets__tv.js

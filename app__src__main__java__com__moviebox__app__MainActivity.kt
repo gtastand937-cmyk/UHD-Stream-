@@ -75,12 +75,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
         web.addJavascriptInterface(Bridge(), "Android")
+        applyUiMode(getSharedPreferences("ui", MODE_PRIVATE).getString("mode", "") ?: "")
         web.loadUrl("file:///android_asset/index.html")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (web.canGoBack()) web.goBack() else finish()
             }
         })
+    }
+
+    private fun applyUiMode(mode: String) {
+        requestedOrientation = if (mode == "tv")
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        web.isFocusable = true
+        web.requestFocus()
     }
 
     override fun onDestroy() {
@@ -112,6 +121,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class Bridge {
+        @android.webkit.JavascriptInterface
+        fun setUiMode(mode: String) {
+            getSharedPreferences("ui", MODE_PRIVATE).edit().putString("mode", mode).apply()
+            runOnUiThread { applyUiMode(mode) }
+        }
+
         // Native HTTP: no CORS, and we can send any header the provider wants.
         @JavascriptInterface
         fun httpGet(id: Int, url: String, headersJson: String) {
