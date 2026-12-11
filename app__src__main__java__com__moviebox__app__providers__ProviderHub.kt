@@ -17,6 +17,7 @@ import org.json.JSONObject
 object ProviderHub {
     private const val TAG = "ProviderHub"
     const val CASTLE = "castle"
+    const val MOVIEBOX_WEB = "movieboxweb"
 
     @Volatile private var ready = false
     @Volatile private var appCtx: Context? = null
@@ -81,6 +82,11 @@ object ProviderHub {
                     out.put(cand(s.id, s.name, s.year, s.isTvShow, s.poster, langs.map { lang(it.resourceId, it.name) }))
                 }
             }
+            MOVIEBOX_WEB -> {
+                val result = MovieBoxWebClient.search(title, year, isTv)
+                val found = result.optJSONArray("items") ?: JSONArray()
+                for (i in 0 until found.length()) out.put(found.getJSONObject(i))
+            }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
         val result = JSONObject().put("ok", true).put("items", out)
@@ -106,6 +112,11 @@ object ProviderHub {
                         .put("type", sec.type).put("items", cards))
                 }
             }
+            MOVIEBOX_WEB -> {
+                val result = MovieBoxWebClient.catalogue(category, page.coerceAtLeast(1))
+                val returned = result.optJSONArray("sections") ?: JSONArray()
+                for (i in 0 until returned.length()) sections.put(returned.getJSONObject(i))
+            }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
         val result = JSONObject().put("ok", true).put("sections", sections)
@@ -125,12 +136,21 @@ object ProviderHub {
                 val info = runBlocking { CastleNetworkClient.getPlayInfo(subjectId, ep, se, resourceId.ifBlank { null }) }
                 val hdr = JSONObject().put("User-Agent", "okhttp/4.9.0")
                 info.streamList.forEach { s ->
-                    // preview/expanded playlists live only in memory: expose them through the loopback server
                     val u = LocalPlaylistServer.urlFor(s.url) ?: s.url
                     streams.put(streamJson(u, hint = "HLS", quality = s.quality, name = "Castle ${s.quality}", headers = hdr,
                         langs = langName(resourceId), size = ""))
                 }
                 info.subTitleList.forEach { subs.put(subJson(it.url, it.language, it.language)) }
+            }
+            MOVIEBOX_WEB -> {
+                val result = MovieBoxWebClient.streams(subjectId, se, ep, resourceId)
+                val returnedStreams = result.optJSONArray("streams") ?: JSONArray()
+                val returnedSubs = result.optJSONArray("subs") ?: JSONArray()
+                for (i in 0 until returnedStreams.length()) streams.put(returnedStreams.getJSONObject(i))
+                for (i in 0 until returnedSubs.length()) {
+                    val c = returnedSubs.getJSONObject(i)
+                    subs.put(subJson(c.optString("url"), c.optString("lan"), c.optString("lanName")))
+                }
             }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }

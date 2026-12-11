@@ -1135,8 +1135,22 @@ function reset(){
 }
 function enabledNativeProviders(){
   let off=[];try{off=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
-  return [{k:"castle",n:"Castle"}].filter(p=>!off.includes(p.k));
+  return [{k:"castle",n:"Castle"},{k:"movieboxweb",n:"MovieBox Web"}].filter(p=>!off.includes(p.k));
 }
+function renderProviderSettings(){
+  const host=$("#provList");if(!host)return;
+  const all=[{k:"castle",n:"Castle"},{k:"movieboxweb",n:"MovieBox Web"}];
+  let off=[];try{off=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
+  host.innerHTML=all.map(p=>`<div class="set-row"><div class="set-row-text"><b>${esc(p.n)}</b><small>${p.k==="movieboxweb"?"Movie and TV catalogue, search, language versions and playback":"Native streaming provider"}</small></div><button class="set-switch ${off.includes(p.k)?"":"on"}" data-provider="${p.k}" role="switch" aria-checked="${!off.includes(p.k)}" aria-label="${esc(p.n)}"></button></div>`).join("");
+  host.querySelectorAll("[data-provider]").forEach(btn=>btn.onclick=()=>{
+    let current=[];try{current=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
+    const key=btn.dataset.provider;
+    current=btn.classList.contains("on")?[...new Set([...current,key])]:current.filter(x=>x!==key);
+    localStorage.setItem("provOff1",JSON.stringify(current));
+    renderProviderSettings();reset();
+  });
+}
+renderProviderSettings();
 
 let LOAD_TOKEN=0;
 async function load(){
@@ -1148,7 +1162,7 @@ async function load(){
       const term=$("#q").value.trim();
       if(BLOCKED_SEARCH.test(term)){g.innerHTML='<div class="msg">Explicit adult searches are not supported.</div>';busy=false;$("#more").hidden=true;return}
       const enabled=enabledNativeProviders();
-      if(!enabled.length){g.innerHTML='<div class="msg">Enable Castle in Settings → Stream providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
+      if(!enabled.length){g.innerHTML='<div class="msg">Enable a provider in Settings → Stream providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
       jobs=enabled.map(p=>nativeSearch(p.k,term));
       const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
       g.innerHTML="";let all=[];
@@ -1175,7 +1189,7 @@ async function load(){
       }
     }
     if(!added&&items.length===0){
-      const msg=!enabled.length?"Enable Castle in Settings → Stream providers.":
+      const msg=!enabled.length?"Enable a provider in Settings → Stream providers.":
         "No titles returned from enabled providers."+esc(provWhy());
       $("#shelves").innerHTML=`<div class="msg">${msg}</div>`;end=true
     }
@@ -1468,7 +1482,7 @@ let hls=null,dash=null,SRC=[],cap=0,PB=null,CUR=0;
 
 // ---- streaming providers: Castle (native Kotlin, via the Android bridge) ----
 // Each provider is searched and resolved independently; one failing never affects the others.
-const PROVS=[{k:"castle",n:"Castle"}];
+const PROVS=[{k:"castle",n:"Castle"},{k:"movieboxweb",n:"MovieBox Web"}];
 const PROV_ERR={};
 const provWhy=()=>{const e=Object.entries(PROV_ERR).filter(([,v])=>v).slice(-2);return e.length?" "+e.map(([k,v])=>provLabel(k)+": "+v).join(" · "):""};
 function provCall(method,...args){

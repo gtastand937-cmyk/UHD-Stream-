@@ -1,28 +1,50 @@
-.github__workflows__main.yml	.github/workflows/main.yml
-.gitignore	.gitignore
-BUILD_FIX_NOTES.txt	BUILD_FIX_NOTES.txt
-README.md	README.md
-UHD Stream.html	UHD Stream.html
-app__build.gradle.kts	app/build.gradle.kts
-app__src__main__AndroidManifest.xml	app/src/main/AndroidManifest.xml
-app__src__main__assets__index.html	app/src/main/assets/index.html
-app__src__main__java__com__moviebox__app__MainActivity.kt	app/src/main/java/com/moviebox/app/MainActivity.kt
-app__src__main__java__com__moviebox__app__PlayerActivity.kt	app/src/main/java/com/moviebox/app/PlayerActivity.kt
-app__src__main__java__com__moviebox__app__providers__AppDohDns.kt	app/src/main/java/com/moviebox/app/providers/AppDohDns.kt
-app__src__main__java__com__moviebox__app__providers__CastleNetworkClient.kt	app/src/main/java/com/moviebox/app/providers/CastleNetworkClient.kt
-app__src__main__java__com__moviebox__app__providers__LocalPlaylistServer.kt	app/src/main/java/com/moviebox/app/providers/LocalPlaylistServer.kt
-app__src__main__java__com__moviebox__app__providers__ProviderHub.kt	app/src/main/java/com/moviebox/app/providers/ProviderHub.kt
-app__src__main__java__com__moviebox__app__providers__ProviderModels.kt	app/src/main/java/com/moviebox/app/providers/ProviderModels.kt
-app__src__main__res__drawable-nodpi__ic_launcher_fg.png	app/src/main/res/drawable-nodpi/ic_launcher_fg.png
-app__src__main__res__mipmap-anydpi-v26__ic_launcher.xml	app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-app__src__main__res__mipmap-xxxhdpi__ic_launcher.png	app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-app__src__main__res__values__colors.xml	app/src/main/res/values/colors.xml
-app__src__main__res__values__themes.xml	app/src/main/res/values/themes.xml
-app_src_main_java_com_moviebox_app_PlayerActivity.kt	app_src_main_java_com_moviebox_app_PlayerActivity.kt
-build.gradle.kts	build.gradle.kts
-gradle.properties	gradle.properties
-settings.gradle.kts	settings.gradle.kts
-app__src__main__assets__sources.js	app/src/main/assets/sources.js
-app__src__main__java__com__moviebox__app__providers__ExternalSources.kt	app/src/main/java/com/moviebox/app/providers/ExternalSources.kt
-app__src__main__java__com__moviebox__app__providers__PlaylistParser.kt	app/src/main/java/com/moviebox/app/providers/PlaylistParser.kt
-app__src__main__java__com__moviebox__app__providers__StremioAddons.kt	app/src/main/java/com/moviebox/app/providers/StremioAddons.kt
+.github__workflows__android-build.yml  <-  .github__workflows__android-build.yml
+.github__workflows__build.yml  <-  .github__workflows__build.yml
+.github__workflows__main.yml  <-  .github__workflows__main.yml
+.gitignore  <-  .gitignore
+BUILD_FIX_NOTES.txt  <-  BUILD_FIX_NOTES.txt
+CATALOGUE_PROVIDER_PATCH_NOTES.txt  <-  CATALOGUE_PROVIDER_PATCH_NOTES.txt
+FILE_PATH_MANIFEST.txt  <-  FILE_PATH_MANIFEST.txt
+INITIAL_PATCH_NOTES.txt  <-  INITIAL_PATCH_NOTES.txt
+MOVIEBOX_STREAM_PATCH_NOTES.txt  <-  MOVIEBOX_STREAM_PATCH_NOTES.txt
+README.md  <-  README.md
+REMOVE_MOVIEBOX_AND_ADULT_FILTER_NOTES.txt  <-  REMOVE_MOVIEBOX_AND_ADULT_FILTER_NOTES.txt
+UHD Stream.html  <-  UHD Stream.html
+app/build.gradle.kts  <-  app__build.gradle.kts
+app/src/main/AndroidManifest.xml  <-  app__src__main__AndroidManifest.xml
+app/src/main/assets/index.html  <-  app__src__main__assets__index.html
+app/src/main/assets/sources.js  <-  app__src__main__assets__sources.js
+app/src/main/java/com/moviebox/app/MainActivity.kt  <-  app__src__main__java__com__moviebox__app__MainActivity.kt
+app/src/main/java/com/moviebox/app/PlayerActivity.kt  <-  app__src__main__java__com__moviebox__app__PlayerActivity.kt
+app/src/main/java/com/moviebox/app/providers/AniFamClient.kt  <-  app__src__main__java__com__moviebox__app__providers__AniFamClient.kt
+app/src/main/java/com/moviebox/app/providers/AppDohDns.kt  <-  app__src__main__java__com__moviebox__app__providers__AppDohDns.kt
+app/src/main/java/com/moviebox/app/providers/CastleNetworkClient.kt  <-  app__src__main__java__com__moviebox__app__providers__CastleNetworkClient.kt
+app/src/main/java/com/moviebox/app/providers/ExternalSources.kt  <-  app__src__main__java__com__moviebox__app__providers__ExternalSources.kt
+app/src/main/java/com/moviebox/app/providers/LocalPlaylistServer.kt  <-  app__src__main__java__com__moviebox__app__providers__LocalPlaylistServer.kt
+app/src/main/java/com/moviebox/app/providers/MovieBoxClient.kt  <-  app__src__main__java__com__moviebox__app__providers__MovieBoxClient.kt
+app/src/main/java/com/moviebox/app/providers/MxPlayerNetworkClient.kt  <-  app__src__main__java__com__moviebox__app__providers__MxPlayerNetworkClient.kt
+app/src/main/java/com/moviebox/app/providers/PlaylistParser.kt  <-  app__src__main__java__com__moviebox__app__providers__PlaylistParser.kt
+app/src/main/java/com/moviebox/app/providers/ProviderHub.kt  <-  app__src__main__java__com__moviebox__app__providers__ProviderHub.kt
+app/src/main/java/com/moviebox/app/providers/ProviderModels.kt  <-  app__src__main__java__com__moviebox__app__providers__ProviderModels.kt
+app/src/main/java/com/moviebox/app/providers/StremioAddons.kt  <-  app__src__main__java__com__moviebox__app__providers__StremioAddons.kt
+app/src/main/java/com/moviebox/app/providers/TmdbOttService.kt  <-  app__src__main__java__com__moviebox__app__providers__TmdbOttService.kt
+app/src/main/res/drawable-nodpi/ic_launcher_fg.png  <-  app__src__main__res__drawable-nodpi__ic_launcher_fg.png
+app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml  <-  app__src__main__res__mipmap-anydpi-v26__ic_launcher.xml
+app/src/main/res/mipmap-xxxhdpi/ic_launcher.png  <-  app__src__main__res__mipmap-xxxhdpi__ic_launcher.png
+app/src/main/res/values/colors.xml  <-  app__src__main__res__values__colors.xml
+app/src/main/res/values/themes.xml  <-  app__src__main__res__values__themes.xml
+app_src_main_java_com_moviebox_app_PlayerActivity.kt  <-  app_src_main_java_com_moviebox_app_PlayerActivity.kt
+build.gradle.kts  <-  build.gradle.kts
+gradle.properties  <-  gradle.properties
+reference/provider-reference__INTEGRATION_TASK.txt  <-  provider-reference__INTEGRATION_TASK.txt
+reference/provider-reference__anyfilm-provider-reference.zip  <-  provider-reference__anyfilm-provider-reference.zip
+settings.gradle.kts  <-  settings.gradle.kts
+app/src/main/java/com/moviebox/app/providers/MovieBoxWebClient.kt  <-  app__src__main__java__com__moviebox__app__providers__MovieBoxWebClient.kt
+reference/provider-reference__movieBoxWeb__catalog.ts  <-  provider-reference__movieBoxWeb__catalog.ts
+reference/provider-reference__movieBoxWeb__posts.ts  <-  provider-reference__movieBoxWeb__posts.ts
+reference/provider-reference__movieBoxWeb__meta.ts  <-  provider-reference__movieBoxWeb__meta.ts
+reference/provider-reference__movieBoxWeb__episodes.ts  <-  provider-reference__movieBoxWeb__episodes.ts
+reference/provider-reference__movieBoxWeb__settings.ts  <-  provider-reference__movieBoxWeb__settings.ts
+reference/provider-reference__movieBoxWeb__stream.ts  <-  provider-reference__movieBoxWeb__stream.ts
+reference/provider-reference__movieBoxWeb__utils.ts  <-  provider-reference__movieBoxWeb__utils.ts
+MOVIEBOX_WEB_INTEGRATION_NOTES.txt  <-  MOVIEBOX_WEB_INTEGRATION_NOTES.txt

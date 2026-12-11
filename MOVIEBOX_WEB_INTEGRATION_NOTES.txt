@@ -1,0 +1,22 @@
+UHD STREAM — MOVIEBOX WEB INTEGRATION
+
+Added:
+- MovieBoxWebClient.kt: native Kotlin adapter based on the seven uploaded MovieBox Web provider files.
+- ProviderHub.kt: routes search, catalogue and stream requests to MovieBox Web.
+- index.html: adds MovieBox Web to the native provider registry and Settings provider switches.
+- app__build.gradle.kts: adds Jsoup for HTML parsing.
+- provider-reference__movieBoxWeb__*.ts: the exact TypeScript source files supplied by the user.
+
+Provider behavior:
+- Catalogue uses the MovieBox Web trending endpoint.
+- Search reads the provider search page and resolves each result's Nuxt detail metadata.
+- Metadata-derived language versions are passed as a compact provider token.
+- Playback requests the provider play endpoint, maps HLS/DASH/MP4 sources to UHD Stream's existing stream contract, and fetches caption tracks where available.
+- The current player remains ExoPlayer; no separate player was added.
+
+Important:
+- This is a source-level integration. It has NOT been compiled or run against live MovieBox Web endpoints in this environment.
+- The provider's upstream website/API can change, rate-limit requests, restrict regions, or return no playable content.
+- The app's Android Gradle build must be run in Android Studio and tested on a device.
+- Only MovieBox Web was added in this package. 4khdhub and hdhub4u were not changed.
+- The original project was flattened per the requested file layout. Use FILE_PATH_MANIFEST.txt to restore the Android Studio paths.

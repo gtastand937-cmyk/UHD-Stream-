@@ -29,5 +29,6 @@ dependencies {
     // Provider integration (AnyFilm providers): plain OkHttp + org.json, no Retrofit/Moshi/KSP needed
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
+    implementation("org.jsoup:jsoup:1.18.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
