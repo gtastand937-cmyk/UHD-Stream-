@@ -1,0 +1,18 @@
+UHD Stream native catalogue update
+
+Changes:
+- Home, Movies, Series and Anime browsing now request catalogue sections from Castle and MovieBox.
+- Added a MovieBox trending catalogue request using the existing signed native MovieBox client.
+- Added the Android WebView bridge method `provCatalogue` for provider catalogue requests.
+- Search remains native to MovieBox and Castle.
+- Removed the third-party Stremio add-on catalogue UI and excluded add-on versions from stream resolution.
+- Kept the Adult Content Lock enabled by default. Explicit/adult-marked titles are screened before display; mature ratings continue to use the existing playback confirmation behavior.
+- Removed stale public-catalogue references from the detail-view comment and unused TMDB setting read.
+
+Validation:
+- JavaScript syntax checks passed for the inline app script and sources.js.
+- Kotlin syntax pass reported no parser/expecting errors.
+- A full Android Gradle build could not be run in this environment because Gradle/Android build tooling is not installed.
+
+Note:
+- MovieBox catalogue endpoint response shapes can vary by region/version. The adapter accepts common list keys (items/list/subjects/rows/recommendList) and returns an empty catalogue if the upstream response differs.

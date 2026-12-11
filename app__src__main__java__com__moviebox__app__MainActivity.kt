@@ -222,6 +222,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun provCatalogue(id: Int, provider: String, category: String, page: Int) {
+            thread {
+                val json = try {
+                    com.moviebox.app.providers.ProviderHub.catalogue(provider, category, page)
+                } catch (t: Throwable) {
+                    JSONObject().put("ok", false).put("error", (t.message ?: "catalogue error").take(160)).toString()
+                }
+                provReply(id, json)
+            }
+        }
+
+        @JavascriptInterface
         fun provStreams(id: Int, provider: String, subjectId: String, isTv: Int, se: Int, ep: Int, resourceId: String) {
             thread {
                 val json = try {

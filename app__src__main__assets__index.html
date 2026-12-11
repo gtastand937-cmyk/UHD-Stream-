@@ -867,19 +867,6 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
     <div class="cardbox" id="provList"></div>
   </div>
 
-  <div class="set-group">
-    <div class="set-title">Stremio add-ons</div>
-    <div class="cardbox">
-      <div id="addonList"></div>
-      <div class="set-field">
-        <label for="addonUrl">Add by manifest URL</label>
-        <span class="set-hint">Add only add-ons you trust and may use. Torrent streams are not played.</span>
-        <input id="addonUrl" type="url" placeholder="Paste the add-on's manifest link" autocomplete="off">
-        <button class="set-save" id="addonAdd">Add add-on</button>
-        <span class="set-hint" id="addonMsg" role="status"></span>
-      </div>
-    </div>
-  </div>
 </section>
 
 <section id="livePanel" class="page-panel" hidden>
@@ -971,14 +958,11 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 
 <script src="sources.js" defer></script>
 <script>
-const NUVIO_BASE="https://catalog.nuvio.tv/%7B%22language%22%3A%22en-US%22%2C%22region%22%3A%22IN%22%7D";
-const NUVIO_MANIFEST=NUVIO_BASE+"/manifest.json";
-const CINEMETA_BASE="https://v3-cinemeta.strem.io";
 const DEF={wp:"",mp:"",base:"https://officialmoviebox.com",proxy:"https://worker.zendax.me/api/moviebox?url={url}"};
 const $=s=>document.querySelector(s);
 let cfg={...DEF};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem("cfg2")||"{}"))}catch(e){}
-let CATALOG=[],cur=null,page=1,items=[],busy=false,end=false,mode="cat",MANIFEST=null,SEEN_TITLES=new Set();
+let CATALOG=[],cur=null,page=1,items=[],busy=false,end=false,mode="cat",SEEN_TITLES=new Set();
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 // ---- network: native Android.httpGet -> direct -> proxy ----
@@ -1042,7 +1026,7 @@ async function postFast(url,bodyObj,ms=6000,extraHeaders={}){
 let STRICT=true;try{STRICT=localStorage.getItem("safe2")!=="0"}catch(e){}
 const EXPLICIT_GENRE=/\b(erotic|erotica|adult|sexploitation|softcore|hentai|ecchi|nudity|porn)\b/i;
 const genreText=r=>[r.genre,r.genres,r.tags].flat().filter(v=>v!=null).map(String).join(",");
-let TMDB="",PIN="";try{TMDB=localStorage.getItem("tmdb1")||"";PIN=localStorage.getItem("pin1")||""}catch(e){}
+let PIN="";try{PIN=localStorage.getItem("pin1")||""}catch(e){}
 const askPin=()=>!PIN||prompt("Enter parental PIN")===PIN;
 const VC=(()=>{try{return JSON.parse(localStorage.getItem("vc4")||"{}")}catch(e){return{}}})();
 const nrm=t=>String(t||"").toLowerCase().replace(/\s*,?\s*season\s*\d+.*$/i,"").replace(/\s*[\[(].*?[\])]\s*/g," ").replace(/[^a-z0-9]+/g," ").trim();
@@ -1052,41 +1036,7 @@ const RATING_KEYS=/^(rating|agerating|contentrating|maturityrating|certification
 let HIDDEN=new Set();try{HIDDEN=new Set(JSON.parse(localStorage.getItem("hidden1")||"[]"))}catch(e){}
 
 async function checkTitleStatus(title){
-  const k=nrm(title);if(!k)return "ok";if(k in VC)return VC[k];
-  let status="ok",checked=false;
-  if(TMDB){
-    try{const j=JSON.parse(await getFast("https://api.themoviedb.org/3/search/multi?include_adult=true&query="+encodeURIComponent(k)+"&api_key="+encodeURIComponent(TMDB)));
-      checked=true;
-      if((j.results||[]).some(x=>x.media_type!=="person"&&x.adult===true&&nrm(x.title||x.name)===k))status="block";
-    }catch(e){}
-  }
-  if(status!=="block"){
-    try{const j=JSON.parse(await getFast("https://itunes.apple.com/search?term="+encodeURIComponent(k)+"&media=all&entity=movie,tvSeason&limit=8"));
-      checked=true;
-      for(const x of (j.results||[])){
-        if(nrm(x.trackName||x.collectionName)!==k)continue;
-        const adv=String(x.contentAdvisoryRating||"").trim();
-        const gen=String(x.primaryGenreName||"");
-        const desc=String(x.longDescription||x.shortDescription||"");
-        if(EXPLICIT_GENRE.test(gen)||EXPLICIT_WORDS.test(desc)||EXPLICIT_WORDS.test(x.trackName||"")){status="block";break}
-        if(MATURE_RATING.test(adv))status="mature";
-      }
-    }catch(e){}
-  }
-  if(status!=="block"){
-    try{const j=JSON.parse(await getFast("https://api.tvmaze.com/singlesearch/shows?q="+encodeURIComponent(k)));
-      if(j&&j.name){checked=true;
-        if(nrm(j.name)===k){
-          const gen=(j.genres||[]).join(",");
-          const sum=String(j.summary||"");
-          if(EXPLICIT_GENRE.test(gen)||EXPLICIT_WORDS.test(sum))status="block";
-        }
-      }
-    }catch(e){}
-  }
-  if(!checked)return "ok";
-  VC[k]=status;try{localStorage.setItem("vc4",JSON.stringify(VC))}catch(e){}
-  return status;
+  const k=nrm(title);if(!k)return "ok";return VC[k]||"ok";
 }
 function verifyCards(){ /* Screened synchronously via isAllowedTitle; external check runs on openDet only so shelves/search load instantly */ }
 function hasExplicitSignal(value,depth=0,seen=new Set()){
@@ -1122,129 +1072,25 @@ function isAllowedTitle(record,detail){
 }
 const BLOCKED_SEARCH=EXPLICIT_WORDS;
 
-// ---- Unified multi-catalogue adapters + global title deduplication ----
-function stremioCard(m,source,baseUrl,fallbackType){
-  const type=m.type||fallbackType||"movie";
-  return {
-    id:String(m.id||""),
-    source,
-    baseUrl,
-    type,
-    title:String(m.name||m.title||"").trim(),
-    image:m.poster||m.background||"",
-    background:m.background||m.poster||"",
-    genres:Array.isArray(m.genres)?m.genres:[],
-    description:m.description||"",
-    releaseInfo:m.releaseInfo||"",
-    imdbRating:m.imdbRating||""
-  };
+// ---- Native provider catalogue adapters (Castle + MovieBox only) ----
+function providerCard(x,provider){
+  return {id:String(x.id||""),source:"provider",provider,type:x.isTv?"series":"movie",title:String(x.name||""),
+    image:String(x.poster||""),background:String(x.poster||""),genres:Array.isArray(x.genres)?x.genres:[],
+    adult:x.adult===true||x.isAdult===true||x.is_adult===true,
+    rating:String(x.rating||x.ageRating||x.contentRating||""),
+    description:String(x.description||""),releaseInfo:String(x.year||"")};
 }
-function tvmazeCard(s){
-  const img=s.image?.original||s.image?.medium||"";
-  return {
-    id:String(s.id||""),
-    source:"tvmaze",
-    type:"series",
-    title:String(s.name||"").trim(),
-    image:img,
-    background:img,
-    genres:Array.isArray(s.genres)?s.genres:[],
-    description:String(s.summary||"").replace(/<[^>]+>/g,""),
-    releaseInfo:String(s.premiered||"").slice(0,4),
-    imdbRating:s.rating?.average?String(s.rating.average):""
-  };
-}
-function itunesCard(e){
-  const imgs=e["im:image"]||[];
-  const big=(imgs[imgs.length-1]?.label||"").replace(/\/\d+x\d+bb\./,"/600x900bb.");
-  const name=e["im:name"]?.label||e.title?.label||"";
-  return {
-    id:String(e.id?.attributes?.["im:id"]||name),
-    source:"itunes",
-    type:"movie",
-    title:String(name).trim(),
-    image:big,
-    background:big,
-    genres:e.category?.attributes?.label?[e.category.attributes.label]:[],
-    description:e.summary?.label||"",
-    releaseInfo:String(e["im:releaseDate"]?.label||"").slice(0,4),
-    imdbRating:""
-  };
-}
-function jikanCard(a){
-  const img=a.images?.jpg?.large_image_url||a.images?.jpg?.image_url||"";
-  const genres=[...(a.genres||[]),...(a.themes||[])].map(g=>g.name).filter(Boolean);
-  return {
-    id:String(a.mal_id||""),
-    source:"jikan",
-    type:a.type==="Movie"?"movie":"series",
-    title:String(a.title||a.title_english||"").trim(),
-    altTitles:[a.title,a.title_english,...(Array.isArray(a.title_synonyms)?a.title_synonyms:[])].filter(Boolean),
-    image:img,
-    background:img,
-    genres,
-    description:a.synopsis||"",
-    releaseInfo:String(a.year||a.aired?.prop?.from?.year||""),
-    imdbRating:a.score?String(a.score):"",
-    rating:a.rating||""
-  };
-}
-
-// Deduplicate strictly by normalized title name across all catalogues, sharing posters/metadata
 function dedupeCards(list){
   const out=[];
-  for(const c of list){
-    if(!c||!c.id||!c.title)continue;
-    if(!isAllowedTitle(c,false))continue;
-    const key=nrm(c.title);
-    if(!key)continue;
-    if(SEEN_TITLES.has(key)){
-      // Share missing poster/description/genres into the already-kept card if needed
-      const existing=items.find(x=>nrm(x.title)===key)||out.find(x=>nrm(x.title)===key);
-      if(existing){
-        if(!existing.image&&c.image)existing.image=c.image;
-        if(!existing.background&&c.background)existing.background=c.background;
-        if(!existing.description&&c.description)existing.description=c.description;
-        if((!existing.genres||!existing.genres.length)&&c.genres?.length)existing.genres=c.genres;
-      }
-      continue;
-    }
-    if(!c.image)continue;
-    SEEN_TITLES.add(key);
-    out.push(c);
-  }
+  for(const c of list){if(!c||!c.id||!c.title||!c.image||!isAllowedTitle(c,false))continue;
+    const k=nrm(c.title);if(!k||SEEN_TITLES.has(k))continue;SEEN_TITLES.add(k);out.push(c)}
   return out;
 }
-
-async function fetchStremioCatalog(baseUrl,source,type,id,skipVal=0){
-  const suffix=skipVal>0?`/skip=${skipVal}.json`:".json";
-  const j=JSON.parse(await getFast(`${baseUrl}/catalog/${encodeURIComponent(type)}/${encodeURIComponent(id)}${suffix}`));
-  return (Array.isArray(j.metas)?j.metas:[]).map(m=>stremioCard(m,source,baseUrl,type));
+async function nativeSearch(provider,term){
+  const r=await provCall("provSearch",provider,term,"",-1);
+  if(!r||!r.ok)throw new Error(r?.error||provider+" catalogue unavailable");
+  return (r.items||[]).map(x=>providerCard(x,provider));
 }
-async function fetchCinemeta(type,id,skipVal=0){
-  return fetchStremioCatalog(CINEMETA_BASE,"cinemeta",type,id,skipVal);
-}
-async function fetchTVMaze(pageIdx=0){
-  const arr=JSON.parse(await getFast(`https://api.tvmaze.com/shows?page=${pageIdx}`,5000));
-  return (Array.isArray(arr)?arr.slice(0,40):[]).map(tvmazeCard);
-}
-async function fetchITunesMovies(cc="in"){
-  const j=JSON.parse(await getFast(`https://itunes.apple.com/${cc}/rss/topmovies/limit=30/json`,5000));
-  const entries=j?.feed?.entry||[];
-  return (Array.isArray(entries)?entries:[]).map(itunesCard);
-}
-async function fetchJikanTop(pageNum=1){
-  const j=JSON.parse(await getFast(`https://api.jikan.moe/v4/top/anime?page=${pageNum}&limit=25&sfw=true`,5000));
-  return (Array.isArray(j.data)?j.data:[]).map(jikanCard);
-}
-
-function supportsSearch(cat){
-  return (cat.extra&&cat.extra.some(e=>e.name==="search"))||(cat.extraSupported&&cat.extraSupported.includes("search"));
-}
-function requiresExtra(cat){
-  return !!(cat.extra&&cat.extra.some(e=>e.isRequired));
-}
-
 async function initCatalog(){
   if(CATALOG.length)return;
   CATALOG=[
@@ -1256,7 +1102,7 @@ async function initCatalog(){
   cur=CATALOG[0];
   tabs();
   load();
-  getFast(NUVIO_MANIFEST,5000).then(raw=>{MANIFEST=JSON.parse(raw)}).catch(()=>{});
+
 }
 function tabs(){
   const base=CATALOG.map((c,i)=>`<button class="tab ${mode==="cat"&&c===cur?"on":""}" data-i="${i}">${esc(c.title)}</button>`).join("");
@@ -1269,93 +1115,41 @@ function reset(){page=1;items=[];end=false;SEEN_TITLES=new Set();$("#grid").inne
 
 let LOAD_TOKEN=0;
 async function load(){
-  if(busy||end)return;
-  if(mode==="cat"&&!cur)return;
-  busy=true;
-  const tok=++LOAD_TOKEN;
-  const g=$("#grid");
-  if(page===1){
-    if(mode==="search")g.innerHTML='<div class="sk"></div>'.repeat(9);
-    else $("#shelves").innerHTML='<div class="loading-row" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
-  }
+  if(busy||end)return;if(mode==="cat"&&!cur)return;busy=true;const tok=++LOAD_TOKEN;const g=$("#grid");
+  if(page===1){if(mode==="search")g.innerHTML='<div class="sk"></div>'.repeat(9);else $("#shelves").innerHTML='<div class="loading-row" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'}
   try{
-    const skipVal=(page-1)*24;
+    let jobs=[];
     if(mode==="search"){
       const term=$("#q").value.trim();
-      if(STRICT&&BLOCKED_SEARCH.test(term)){
-        g.innerHTML='<div class="msg">This search is blocked by the strict adult-content filter.</div>';
-        busy=false;$("#more").hidden=true;return;
+      if(STRICT&&BLOCKED_SEARCH.test(term)){g.innerHTML='<div class="msg">This search is blocked by the adult-content filter.</div>';busy=false;$("#more").hidden=true;return}
+      jobs=[nativeSearch("moviebox",term),nativeSearch("castle",term)];
+      const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
+      g.innerHTML="";let all=[];
+      for(let i=0;i<results.length;i++){const r=results[i];if(r.status==="fulfilled")all.push(...r.value);else PROV_ERR[["moviebox","castle"][i]]=String(r.reason?.message||r.reason)}
+      const clean=dedupeCards(all);items=clean;draw(clean);if(!clean.length)g.innerHTML='<div class="msg">No results from MovieBox or Castle.</div>';
+      end=true;busy=false;$("#more").hidden=true;return;
+    }
+    // Browse the two native provider catalogues only.
+    if(cur.kind==="discover"||cur.kind==="movies"||cur.kind==="series"||cur.kind==="anime"){
+      jobs=[provCall("provCatalogue","castle",cur.kind,page),
+            provCall("provCatalogue","moviebox",cur.kind,page)];
+    }
+    const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
+    $("#shelves").querySelectorAll(".loading-row").forEach(n=>n.remove());let added=false;
+    const providerNames=["Castle","MovieBox"];
+    for(let ri=0;ri<results.length;ri++){const r=results[ri];if(r.status!=="fulfilled"||!r.value?.ok)continue;
+      const sections=r.value.sections||[];
+      for(const sec of sections){if(sec.type==="BANNER")continue;
+        let list=(sec.items||[]).map(x=>providerCard(x,ri===0?"castle":"moviebox"));
+        if(cur.kind==="movies")list=list.filter(x=>x.type==="movie");
+        if(cur.kind==="series")list=list.filter(x=>x.type==="series");
+        if(cur.kind==="anime")list=list.filter(x=>/anime|animation/i.test((x.genres||[]).join(" "))||/anime/i.test(sec.title||""));
+        const clean=dedupeCards(list);if(clean.length){added=true;items.push(...clean);draw(clean,`${sec.title||"Catalogue"} · ${providerNames[ri]}`)}
       }
-      const nuvioSearch=(MANIFEST?.catalogs||[]).filter(supportsSearch).slice(0,2);
-      const jobs=[
-        getFast(`${CINEMETA_BASE}/catalog/movie/top/search=${encodeURIComponent(term)}.json`,5000).then(t=>(JSON.parse(t).metas||[]).map(m=>stremioCard(m,"cinemeta",CINEMETA_BASE,"movie"))),
-        getFast(`${CINEMETA_BASE}/catalog/series/top/search=${encodeURIComponent(term)}.json`,5000).then(t=>(JSON.parse(t).metas||[]).map(m=>stremioCard(m,"cinemeta",CINEMETA_BASE,"series"))),
-        getFast(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(term)}`,5000).then(t=>(JSON.parse(t)||[]).map(x=>tvmazeCard(x.show)).filter(Boolean)),
-        getFast(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(term)}&limit=15&sfw=true`,5000).then(t=>(JSON.parse(t).data||[]).map(jikanCard)),
-        ...addonSearchJobs(term),
-        ...nuvioSearch.map(c=>getFast(`${NUVIO_BASE}/catalog/${encodeURIComponent(c.type)}/${encodeURIComponent(c.id)}/search=${encodeURIComponent(term)}.json`,5000).then(t=>(JSON.parse(t).metas||[]).map(m=>stremioCard(m,"nuvio",NUVIO_BASE,c.type))))
-      ];
-      let cleared=false;
-      await Promise.allSettled(jobs.map(p=>p.then(list=>{
-        if(tok!==LOAD_TOKEN)return;
-        const clean=dedupeCards(list);
-        if(!cleared){g.innerHTML="";cleared=true}
-        if(clean.length){items=items.concat(clean);draw(clean)}
-      })));
-      if(tok!==LOAD_TOKEN)return;
-      if(!cleared)g.innerHTML="";
-      if(!items.length)g.innerHTML='<div class="msg">Nothing found.<br><small>Strict safe mode hides adult/romance titles.</small></div>';
-      end=true;
-      busy=false;$("#more").hidden=true;return;
     }
-
-    let jobs=[];
-    if(cur.kind==="discover"){
-      jobs=[
-        fetchCinemeta("movie","top",skipVal).then(list=>({label:"Trending Movies",list:list.slice(0,20)})),
-        fetchCinemeta("series","top",skipVal).then(list=>({label:"Trending Series",list:list.slice(0,20)}))
-      ];
-      if(page>=3)end=true;
-    }else if(cur.kind==="movies"){
-      jobs=[
-        fetchCinemeta("movie","top",skipVal).then(list=>({label:"Popular Movies",list:list.slice(0,20)})),
-        fetchCinemeta("movie","imdbRating",skipVal).then(list=>({label:"Top Rated Movies",list:list.slice(0,20)}))
-      ];
-      if(page>=3)end=true;
-    }else if(cur.kind==="series"){
-      jobs=[
-        fetchCinemeta("series","top",skipVal).then(list=>({label:"Popular Series",list:list.slice(0,20)})),
-        fetchCinemeta("series","imdbRating",skipVal).then(list=>({label:"Top Rated Series",list:list.slice(0,20)}))
-      ];
-      if(page>=3)end=true;
-    }else if(cur.kind==="anime"){
-      jobs=[fetchJikanTop(page).then(list=>({label:"Top Anime",list:list.slice(0,20)}))];
-      if(page>=3)end=true;
-    }
-
-    let cleared=false,addedAny=false;
-    await Promise.allSettled(jobs.map(p=>p.then(b=>{
-      if(tok!==LOAD_TOKEN)return;
-      const clean=dedupeCards(b.list);
-      if(!cleared){$("#shelves").querySelectorAll(".loading-row").forEach(n=>n.remove());cleared=true}
-      if(!clean.length)return;
-      addedAny=true;
-      items=items.concat(clean);
-      draw(clean,b.label);
-    })));
-    if(tok!==LOAD_TOKEN)return;
-    $("#shelves").querySelectorAll(".loading-row").forEach(n=>n.remove());
-    if(!addedAny&&items.length===0){
-      $("#shelves").innerHTML='<div class="msg">Nothing found.<br><small>Strict safe mode hides adult/romance titles — you can change it in ⚙.</small></div>';
-      end=true;
-    }
-    page++;
-  }catch(err){
-    if(items.length===0){
-      const message=`<div class="msg">Couldn't load catalogue.<br><small>${esc(err.message||"Unknown error")}</small><br><button onclick="reset()">Retry</button></div>`;
-      if(mode==="search")g.innerHTML=message;else $("#shelves").innerHTML=message;
-    }
-  }
+    if(!added&&items.length===0){$("#shelves").innerHTML='<div class="msg">MovieBox and Castle catalogues are unavailable. Check your connection and retry.</div>';end=true}
+    if(page>=3)end=true;else page++;
+  }catch(err){if(items.length===0){const message=`<div class="msg">Couldn't load provider catalogue.<br><small>${esc(err.message||"Unknown error")}</small><br><button onclick="reset()">Retry</button></div>`;if(mode==="search")g.innerHTML=message;else $("#shelves").innerHTML=message}}
   busy=false;$("#more").hidden=end||!items.length;
 }
 
@@ -1415,7 +1209,7 @@ document.addEventListener("click",e=>{
 });
 $("#grid").onclick=e=>{const c=e.target.closest(".c");if(c)openDet(items[c.dataset.i])};
 
-// ---- detail (shared across Nuvio, Cinemeta, TVMaze, Jikan, iTunes) ----
+// ---- Provider-native detail view (MovieBox / Castle) ----
 async function openDet(it){
   $("#det").classList.add("open");history.pushState({d:1},"");
   $("#det").scrollTop=0;
@@ -1423,36 +1217,7 @@ async function openDet(it){
   $("#dbody").innerHTML=`<h2>${esc(it.title)}</h2><p>Loading…</p>`;
   try{
     let m=null;
-    if(it.source==="nuvio"||it.source==="cinemeta"||it.source==="addon"){
-      const baseUrl=it.baseUrl||(it.source==="cinemeta"?CINEMETA_BASE:NUVIO_BASE);
-      const j=JSON.parse(await get(`${baseUrl}/meta/${encodeURIComponent(it.type)}/${encodeURIComponent(it.id)}.json`));
-      m=j.meta||j;
-    }else if(it.source==="tvmaze"){
-      const s=JSON.parse(await get(`https://api.tvmaze.com/shows/${encodeURIComponent(it.id)}?embed=episodes`));
-      const eps=(s._embedded?.episodes||[]).map(ep=>({season:ep.season,episode:ep.number,title:ep.name||""}));
-      m={
-        id:String(s.id),imdb_id:s.externals?.imdb||"",type:"series",name:s.name,poster:s.image?.original||it.image,background:s.image?.original||it.background,
-        genres:s.genres||it.genres,description:String(s.summary||it.description||"").replace(/<[^>]+>/g,""),
-        releaseInfo:String(s.premiered||it.releaseInfo||"").slice(0,4),released:s.premiered||"",imdbRating:s.rating?.average?String(s.rating.average):it.imdbRating,
-        country:s.network?.country?.name||"",videos:eps
-      };
-    }else if(it.source==="jikan"){
-      const j=JSON.parse(await get(`https://api.jikan.moe/v4/anime/${encodeURIComponent(it.id)}/full`));
-      const a=j.data||j;
-      const totalEps=Number(a.episodes||0);
-      const vids=it.type==="series"&&totalEps>0?Array.from({length:Math.min(totalEps,200)},(_,i)=>({season:1,episode:i+1,title:""})):[];
-      m={
-        id:String(a.mal_id||it.id),type:it.type,name:a.title||a.title_english||it.title,
-        altTitles:[a.title,a.title_english,...(Array.isArray(a.title_synonyms)?a.title_synonyms:[])].filter(Boolean),
-        poster:a.images?.jpg?.large_image_url||it.image,background:a.images?.jpg?.large_image_url||it.background,
-        genres:[...(a.genres||[]),...(a.themes||[])].map(g=>g.name),description:a.synopsis||it.description,
-        releaseInfo:String(a.year||it.releaseInfo||""),released:String(a.aired?.from||"").slice(0,10),imdbRating:a.score?String(a.score):it.imdbRating,
-        trailers:a.trailer?.youtube_id?[{source:a.trailer.youtube_id,type:"Trailer"}]:[],
-        rating:a.rating||"",videos:vids
-      };
-    }else{
-      m={id:it.id,type:it.type,name:it.title,poster:it.image,background:it.background,genres:it.genres,description:it.description,releaseInfo:it.releaseInfo,imdbRating:it.imdbRating,videos:[]};
-    }
+    m={id:it.id,type:it.type,name:it.title,poster:it.image,background:it.background,genres:it.genres||[],description:it.description||"",releaseInfo:it.releaseInfo||"",videos:[]};
     if(!m||!m.name)throw new Error("No detail data found");
     if(!isAllowedTitle({...m,title:m.name||it.title},true)){
       $("#det").classList.remove("open");
@@ -1583,7 +1348,7 @@ function renderDet(it,m){
   D={id:m.id||it.id,type:m.type||it.type,title:cleanTitle,origTitle,altTitles,year,seasons,se:0,ep:0,vers:[],v:0,mature:!!(it._mature||needsAgeConfirm(m)),unreleased:unreleasedDate,trailer,unavailable:false};
   const meta=[year,m.country].filter(Boolean).join(" · ");
   const stars=(m.cast||[]).filter(Boolean).slice(0,6).join(", ");
-  addonContext(it,m);
+
   $("#dbody").innerHTML=`<h2>${esc(D.title)}</h2>${origTitle&&nrm(origTitle)!==nrm(D.title)?`<div style="color:var(--mu);font-size:13px;margin:-4px 0 6px">${esc(origTitle)}</div>`:""}
     ${m.imdbRating?`<span class="rt">★ ${esc(m.imdbRating)}</span> `:""}<span style="color:var(--mu);font-size:13px">${esc(meta)}</span>
     <div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>
@@ -1618,17 +1383,6 @@ function renderDet(it,m){
     $("#eps").onclick=e=>{const b=e.target.closest(".ep");if(b)selectEp(+b.dataset.s,+b.dataset.e)};
   }
 
-  // If trailer metadata was missing, check Cinemeta by IMDb ID in background
-  if(!D.trailer&&/^tt\d+$/i.test(String(m.imdb_id||D.id||""))){
-    const cid=m.imdb_id||D.id,curDetId=D.id;
-    getFast(`${CINEMETA_BASE}/meta/${encodeURIComponent(D.type)}/${encodeURIComponent(cid)}.json`,4000)
-      .then(raw=>{
-        if(D.id!==curDetId)return;
-        const cm=JSON.parse(raw).meta;
-        const tr=cm&&extractTrailer(cm);
-        if(tr){D.trailer=tr;$("#tb").hidden=false}
-      }).catch(()=>{});
-  }
 
   // Pre-check streaming-provider availability before opening the player
   if(!unreleasedDate){
@@ -1712,7 +1466,7 @@ async function resolveProviderForTitle(title,year){
       cache[p.k]=out;return out;
     }catch(e){PROV_ERR[p.k]=String(e&&e.message||e).slice(0,80);return []}
   });
-  const all=(await Promise.all(jobs)).flat().concat(addonVersions());
+  const all=(await Promise.all(jobs)).flat();
   return all.length?all:null;
 }
 async function requestPlay(v,withEpisode,se,ep,isDl){

@@ -70,24 +70,16 @@ const swRow=(attr,id,name,note,on,extra)=>`<div class="set-row"><div class="set-
 
 function renderSources(){
   $("#provList").innerHTML=PROVS.map(p=>swRow("data-prov",p.k,p.n,"",!OFF.has(p.k))).join("");
-  $("#addonList").innerHTML=ADDONS.map(a=>{
-    const does=[a.stream?"Streams":"",(a.search||[]).length?"Search":"",a.subtitles?"Subtitles":""].filter(Boolean).join(" · ");
-    return swRow("data-addon",a.url,a.name,does,a.enabled,`<button class="set-pill" data-del="${esc(a.url)}">Remove</button>`);
-  }).join("");
+  const addonList=$("#addonList");
+  if(addonList) addonList.innerHTML="";
 }
 $("#provList").onclick=e=>{
   const k=e.target.dataset.prov;if(!k)return;
   OFF.has(k)?OFF.delete(k):OFF.add(k);
   saveJson("provOff1",[...OFF]);renderSources();
 };
-$("#addonList").onclick=e=>{
-  const t=e.target.dataset;
-  if(t.addon){const a=ADDONS.find(x=>x.url===t.addon);if(a)a.enabled=!a.enabled}
-  else if(t.del){if(!confirm("Remove this add-on?"))return;ADDONS=ADDONS.filter(x=>x.url!==t.del)}
-  else return;
-  saveJson("addons1",ADDONS);renderSources();
-};
-$("#addonAdd").onclick=async()=>{
+if($("#addonList")) $("#addonList").onclick=()=>{};
+if($("#addonAdd")) $("#addonAdd").onclick=async()=>{
   const url=$("#addonUrl").value.trim(),msg=$("#addonMsg"),btn=$("#addonAdd");
   if(!url){msg.textContent="Paste a manifest URL first.";return}
   btn.disabled=true;msg.textContent="Checking add-on…";

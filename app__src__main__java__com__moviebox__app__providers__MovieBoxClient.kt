@@ -38,7 +38,7 @@ object MovieBoxClient {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    class Hit(val id: String, val name: String, val poster: String, val isTv: Boolean, val year: String)
+    class Hit(val id: String, val name: String, val poster: String, val isTv: Boolean, val year: String, val adult: Boolean = false, val rating: String = "", val genres: List<String> = emptyList())
     class Lang(val resourceId: String, val name: String)
     class Stream(val url: String, val height: Int, val cookie: String, val size: String, val format: String = "")
     class Streams(val streams: List<Stream>, val subs: List<Triple<String, String, String>>)
@@ -77,7 +77,66 @@ object MovieBoxClient {
             val id = it.optString("subjectId").ifBlank { it.optString("id") }
             if (title.isBlank() || id.isBlank()) continue
             val poster = it.optJSONObject("cover")?.optString("url").orEmpty().ifBlank { it.optString("poster") }
-            out.add(Hit(id, title, poster, it.optInt("subjectType", 1) == 2, it.optString("releaseDate").take(4)))
+            val tags = it.optJSONArray("genres") ?: it.optJSONArray("tags")
+            val genres = mutableListOf<String>()
+            if (tags != null) for (j in 0 until tags.length()) {
+                val tag = tags.opt(j)
+                genres.add(if (tag is JSONObject) tag.optString("name") else tag.toString())
+            }
+            out.add(Hit(id, title, poster, it.optInt("subjectType", 1) == 2,
+                it.optString("releaseDate").take(4), it.optBoolean("adult") || it.optBoolean("isAdult") || it.optBoolean("is_adult"),
+                it.optString("rating").ifBlank { it.optString("ageRating") }, genres))
+        }
+        return out
+    }
+
+    /** Native MovieBox trending catalogue. */
+    fun catalogue(page: Int = 1): List<Hit> {
+        lastError = null
+        val raw = signed("GET", "/wefeed-mobile-bff/subject-api/trending/v2",
+            mapOf("page" to page.toString(), "pageSize" to "30"), "") ?: return emptyList()
+        val root = try { JSONObject(raw) } catch (_: Exception) {
+            lastError = "MovieBox catalogue returned invalid JSON"; return emptyList()
+        }
+        val data = root.optJSONObject("data") ?: run {
+            lastError = root.optString("message").ifBlank { "MovieBox catalogue has no data" }; return emptyList()
+        }
+        val arrays = listOf("items", "list", "subjects", "rows", "recommendList")
+        var arr: JSONArray? = null
+        for (key in arrays) {
+            val candidate = data.optJSONArray(key)
+            if (candidate != null) { arr = candidate; break }
+        }
+        if (arr == null) {
+            // Some responses wrap the list in a nested result object.
+            val nested = data.optJSONObject("data")
+            for (key in arrays) {
+                val candidate = nested?.optJSONArray(key)
+                if (candidate != null) { arr = candidate; break }
+            }
+        }
+        val out = ArrayList<Hit>()
+        val list = arr ?: return out
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val title = item.optString("title").ifBlank { item.optString("name") }
+            val id = item.optString("subjectId").ifBlank { item.optString("id") }
+            val cover = item.optJSONObject("cover")
+            val poster = cover?.optString("url").orEmpty()
+                .ifBlank { item.optString("coverVerticalUrl") }
+                .ifBlank { item.optString("poster") }
+                .ifBlank { item.optString("cover") }
+            if (title.isBlank() || id.isBlank() || poster.isBlank()) continue
+            val tags = item.optJSONArray("genres") ?: item.optJSONArray("tags")
+            val genres = mutableListOf<String>()
+            if (tags != null) for (j in 0 until tags.length()) {
+                val tag = tags.opt(j)
+                genres.add(if (tag is JSONObject) tag.optString("name") else tag.toString())
+            }
+            out.add(Hit(id, title, poster, item.optInt("subjectType", 1) == 2,
+                item.optString("releaseDate").take(4).ifBlank { item.optString("year") },
+                item.optBoolean("adult") || item.optBoolean("isAdult") || item.optBoolean("is_adult"),
+                item.optString("rating").ifBlank { item.optString("ageRating") }, genres))
         }
         return out
     }

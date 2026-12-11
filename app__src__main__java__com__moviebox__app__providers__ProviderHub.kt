@@ -84,7 +84,8 @@ object ProviderHub {
             MOVIEBOX -> {
                 MovieBoxClient.search(title).filter { filterSubject(it.name, it.year, it.isTv, title, year, isTv) }.take(2).forEach { h ->
                     val langs = try { MovieBoxClient.languages(h.id) } catch (_: Throwable) { emptyList() }
-                    out.put(cand(h.id, h.name, h.year, h.isTv, h.poster, langs.map { lang(it.resourceId, it.name) }))
+                    out.put(cand(h.id, h.name, h.year, h.isTv, h.poster, langs.map { lang(it.resourceId, it.name) })
+                        .put("adult", h.adult).put("rating", h.rating).put("genres", JSONArray(h.genres)))
                 }
             }
             else -> throw IllegalArgumentException("unknown provider $provider")
@@ -94,6 +95,41 @@ object ProviderHub {
             MovieBoxClient.lastError?.let { result.put("providerError", it) }
         }
         result.toString()
+    }
+
+    /** Browse both native provider catalogues; no third-party metadata catalogue is consulted. */
+    fun catalogue(provider: String, category: String, page: Int): String = guarded {
+        val sections = JSONArray()
+        when (provider) {
+            CASTLE -> runBlocking {
+                val categoryId = when (category) { "movies" -> 2; "series" -> 1; "anime" -> 5; else -> 0 }
+                val result = CastleNetworkClient.getCategorySections(categoryId, page.coerceAtLeast(1))
+                result.filter { it.type != "BANNER" }.forEach { sec ->
+                    val cards = JSONArray()
+                    sec.items.forEach { m ->
+                        cards.put(JSONObject().put("id", m.id).put("name", m.name)
+                            .put("year", m.year ?: "").put("isTv", m.isTvShow)
+                            .put("poster", m.poster).put("description", m.description)
+                            .put("genres", JSONArray(m.genres)))
+                    }
+                    if (cards.length() > 0) sections.put(JSONObject().put("title", sec.title)
+                        .put("type", sec.type).put("items", cards))
+                }
+            }
+            MOVIEBOX -> {
+                val cards = JSONArray()
+                MovieBoxClient.catalogue(page).forEach { h ->
+                    cards.put(JSONObject().put("id", h.id).put("name", h.name)
+                        .put("year", h.year).put("isTv", h.isTv).put("poster", h.poster)
+                        .put("description", "").put("adult", h.adult).put("rating", h.rating)
+                        .put("genres", JSONArray(h.genres)))
+                }
+                if (cards.length() > 0) sections.put(JSONObject()
+                    .put("title", "MovieBox Trending").put("type", "MOVIEBOX_SECTION").put("items", cards))
+            }
+            else -> throw IllegalArgumentException("unknown provider $provider")
+        }
+        JSONObject().put("ok", true).put("sections", sections).toString()
     }
 
     private fun filterSubject(name: String, got: String?, gotTv: Boolean, want: String, wantYear: String, isTv: Int) =
