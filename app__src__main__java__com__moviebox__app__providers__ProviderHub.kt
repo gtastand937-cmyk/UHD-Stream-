@@ -17,9 +17,7 @@ import org.json.JSONObject
 object ProviderHub {
     private const val TAG = "ProviderHub"
     const val CASTLE = "castle"
-    const val MXPLAYER = "mxplayer"
     const val MOVIEBOX = "moviebox"
-    const val ANIFAM = "anifam"
 
     @Volatile private var ready = false
     @Volatile private var appCtx: Context? = null
@@ -28,7 +26,8 @@ object ProviderHub {
     fun init(context: Context) {
         if (ready) return
         appCtx = context.applicationContext
-        try { MxPlayerNetworkClient.init(context.applicationContext) } catch (t: Throwable) { Log.w(TAG, "MX init: ${t.message}") }
+        // drop the episode cache left behind by the removed MX Player provider
+        try { context.applicationContext.deleteSharedPreferences("mxplayer_ep_cache") } catch (_: Throwable) {}
         try { MovieBoxClient.init(context.applicationContext) } catch (t: Throwable) { Log.w(TAG, "MB init: ${t.message}") }
         ready = true
     }
@@ -41,29 +40,24 @@ object ProviderHub {
         return plain.replace(Regex("[^a-z0-9]+"), " ").trim().replace(Regex("\\s+"), " ")
     }
 
-    private fun titleMatches(want: String, got: String, alts: List<String> = emptyList()): Boolean {
+    private fun titleMatches(want: String, got: String): Boolean {
         val w = norm(want)
         if (w.isBlank()) return false
         val wCompact = w.replace(" ", "")
         val wTokens = w.split(" ").filter { it.length > 1 }.toSet()
-        return (listOf(got) + alts).any { candidate ->
-            val g = norm(candidate)
-            if (g.isBlank()) return@any false
-            val gCompact = g.replace(" ", "")
-            if (gCompact == wCompact) return@any true
-            if (wCompact.length >= 5 && gCompact.length >= 5 &&
-                (gCompact.contains(wCompact) || wCompact.contains(gCompact)) &&
-                kotlin.math.abs(gCompact.length - wCompact.length) <= maxOf(8, wCompact.length / 3)
-            ) return@any true
-            val gTokens = g.split(" ").filter { it.length > 1 }.toSet()
-            val overlap = wTokens.intersect(gTokens).size
-            val union = wTokens.union(gTokens).size
-            union > 0 && overlap >= 2 && overlap.toDouble() / union >= 0.72
-        }
+        val g = norm(got)
+        if (g.isBlank()) return false
+        val gCompact = g.replace(" ", "")
+        if (gCompact == wCompact) return true
+        if (wCompact.length >= 5 && gCompact.length >= 5 &&
+            (gCompact.contains(wCompact) || wCompact.contains(gCompact)) &&
+            kotlin.math.abs(gCompact.length - wCompact.length) <= maxOf(8, wCompact.length / 3)
+        ) return true
+        val gTokens = g.split(" ").filter { it.length > 1 }.toSet()
+        val overlap = wTokens.intersect(gTokens).size
+        val union = wTokens.union(gTokens).size
+        return union > 0 && overlap >= 2 && overlap.toDouble() / union >= 0.72
     }
-
-    private fun isMovieType(type: String): Boolean =
-        type.equals("movie", true) || type.equals("film", true) || type.equals("ova movie", true)
 
     private fun yearOk(want: String, got: String?): Boolean {
         val a = want.take(4).toIntOrNull() ?: return true
@@ -87,28 +81,10 @@ object ProviderHub {
                     out.put(cand(s.id, s.name, s.year, s.isTvShow, s.poster, langs.map { lang(it.resourceId, it.name) }))
                 }
             }
-            MXPLAYER -> runBlocking {
-                MxPlayerNetworkClient.search(title).filter { filterSubject(it.name, it.year, it.isTvShow, title, year, isTv) }.take(2).forEach { s ->
-                    var dets = try { MxPlayerNetworkClient.getDetail(s.id)?.resourceDetectors.orEmpty() } catch (_: Throwable) { emptyList() }
-                    if (dets.isEmpty()) dets = MxPlayerNetworkClient.getAudioDetectors(s.id)
-                    out.put(cand(s.id, s.name, s.year, s.isTvShow, s.poster, dets.map { lang(it.resourceId, it.name) }))
-                }
-            }
             MOVIEBOX -> {
                 MovieBoxClient.search(title).filter { filterSubject(it.name, it.year, it.isTv, title, year, isTv) }.take(2).forEach { h ->
                     val langs = try { MovieBoxClient.languages(h.id) } catch (_: Throwable) { emptyList() }
                     out.put(cand(h.id, h.name, h.year, h.isTv, h.poster, langs.map { lang(it.resourceId, it.name) }))
-                }
-            }
-            ANIFAM -> {
-                AniFamClient.search(title).filter { a ->
-                    titleMatches(title, a.title, a.altTitles) && yearOk(year, a.year) &&
-                        (isTv < 0 || (isTv == 1) != isMovieType(a.type))
-                }.take(2).forEach { a ->
-                    val langs = ArrayList<JSONObject>()
-                    if (a.hasSub || !a.hasDub) langs.add(lang("sub", "Japanese · English subs"))
-                    if (a.hasDub) langs.add(lang("dub", "English dub"))
-                    out.put(cand(a.id.toString(), a.title, a.year, !isMovieType(a.type), a.poster, langs))
                 }
             }
             else -> throw IllegalArgumentException("unknown provider $provider")
@@ -140,14 +116,6 @@ object ProviderHub {
                 }
                 info.subTitleList.forEach { subs.put(subJson(it.url, it.language, it.language)) }
             }
-            MXPLAYER -> {
-                val info = runBlocking { MxPlayerNetworkClient.getPlayInfo(subjectId, if (isTv == 1) ep else 0, se) }
-                info.streamList.forEach { s ->
-                    streams.put(streamJson(s.url, hint = if (s.quality.contains("DASH", true)) "DASH" else "HLS",
-                        quality = s.quality, name = "MX Player ${s.quality}", headers = JSONObject(), langs = langName(resourceId), size = ""))
-                }
-                info.subTitleList.forEach { subs.put(subJson(it.url, it.language, it.language)) }
-            }
             MOVIEBOX -> {
                 val r = MovieBoxClient.streams(subjectId, isTv == 1, se, ep, resourceId.ifBlank { null })
                 r.streams.forEach { s ->
@@ -157,20 +125,6 @@ object ProviderHub {
                         name = "MovieBox ${if (s.height > 0) "${s.height}p" else "Auto"}", headers = hdr, langs = langName(resourceId), size = s.size))
                 }
                 r.subs.forEach { subs.put(subJson(it.first, it.second, it.third)) }
-            }
-            ANIFAM -> {
-                val track = if (resourceId.equals("dub", true)) "dub" else "sub"
-                val src = AniFamClient.source(subjectId.toInt(), ep, track)
-                val hdr = JSONObject().put("User-Agent", "okhttp/4.12.0")
-                    .put("Referer", "https://zokoanime.video/").put("Origin", "https://zokoanime.video")
-                src.headers.forEach { (k, v) -> hdr.put(k, v) }
-                val hs = src.heights.sortedDescending().ifEmpty { listOf(0) }
-                // the HLS master playlist carries every height; list the master once per advertised height like AnyFilm did
-                hs.forEach { h ->
-                    streams.put(streamJson(src.url, hint = if (src.kind == "hls") "HLS" else "", quality = if (h > 0) "${h}p" else "Auto",
-                        name = "AniFam ${if (h > 0) "${h}p" else "Auto"}", headers = hdr, langs = if (track == "dub") "English" else "Japanese", size = ""))
-                }
-                src.subs.forEach { subs.put(subJson(it.first, it.second, it.third)) }
             }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }

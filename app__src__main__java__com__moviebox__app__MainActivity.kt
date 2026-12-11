@@ -206,7 +206,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // ---- Provider integration (Castle, MX Player, MovieBox, AniFam) ----
+        // ---- Provider integration (Castle, MovieBox) ----
         // Each call runs on its own thread and answers through the same window.__nat(id, status, base64)
         // callback as httpGet. ProviderHub never throws; failures come back as {"ok":false,"error":...}.
         @JavascriptInterface

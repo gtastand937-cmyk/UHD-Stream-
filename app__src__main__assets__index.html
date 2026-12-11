@@ -1680,9 +1680,9 @@ let hls=null,dash=null,SRC=[],cap=0,PB=null,CUR=0;
 
 
 
-// ---- streaming providers: Castle, MX Player, MovieBox, AniFam (native Kotlin, via the Android bridge) ----
+// ---- streaming providers: Castle, MovieBox (native Kotlin, via the Android bridge) ----
 // Each provider is searched and resolved independently; one failing never affects the others.
-const PROVS=[{k:"castle",n:"Castle"},{k:"mxplayer",n:"MX Player"},{k:"moviebox",n:"MovieBox"},{k:"anifam",n:"AniFam"}];
+const PROVS=[{k:"castle",n:"Castle"},{k:"moviebox",n:"MovieBox"}];
 const PROV_ERR={};
 const provWhy=()=>{const e=Object.entries(PROV_ERR).filter(([,v])=>v).slice(-2);return e.length?" "+e.map(([k,v])=>provLabel(k)+": "+v).join(" · "):""};
 function provCall(method,...args){
