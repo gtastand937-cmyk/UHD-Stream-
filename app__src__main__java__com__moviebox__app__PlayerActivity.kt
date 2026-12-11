@@ -1343,16 +1343,13 @@ class PlayerActivity : AppCompatActivity() {
                 }
             }
 
+            // Do not infer that a stream is a trailer from its duration. Short films,
+            // previews, clips and provider-reported partial durations can all be valid.
+            // The previous <10 minute heuristic closed the player immediately, even
+            // when a provider had returned a playable stream. Trailer classification
+            // must come from explicit provider metadata, not playback duration.
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY && isMovie && !trailerChecked) {
-                    trailerChecked = true
-                    val dur = p.duration
-                    if (dur != C.TIME_UNSET && dur > 0L && dur < 600_000L) {
-                        Toast.makeText(this@PlayerActivity, "Only a trailer is available for this title", Toast.LENGTH_LONG).show()
-                        setResult(RESULT_OK, Intent().putExtra("trailerOf", detailPath))
-                        finish()
-                    }
-                }
+                if (state == Player.STATE_READY) trailerChecked = true
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {

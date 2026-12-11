@@ -1,0 +1,18 @@
+UHD Stream initial patch
+
+Changes made:
+1. Removed the PlayerActivity rule that treated every movie stream shorter than 10 minutes as a trailer and immediately closed the player. A stream duration alone is not reliable trailer metadata.
+2. Made MovieBox stream format hints explicit for .m3u8 (HLS) and .mpd (DASH) URLs before passing them to the existing player model. Other URLs retain existing URL-based detection and extractor sniffing.
+
+Preserved:
+- Castle provider implementation and existing default startup behavior.
+- Existing provider search/stream bridge and ExoPlayer implementation.
+- MovieBox's existing client and its existing authentication behavior.
+
+Not yet implemented:
+- A separate Castle/MovieBox catalogue-home selector. The current UI's PROVS list is for alternate playback providers, not independent catalogue browsing.
+- A MovieBox home/trending/latest catalogue adapter. The supplied Moviebox-API README describes these endpoints, but its implementation also documents that MovieBox is blocking its bypass. This patch does not adopt VIP spoofing, protected-stream extraction, or access-control bypass logic.
+
+Validation:
+- Source edits applied and reviewed against the supplied project files.
+- Gradle compilation and device playback have not been run in this environment.

@@ -153,7 +153,16 @@ object ProviderHub {
                 r.streams.forEach { s ->
                     val hdr = JSONObject().put("User-Agent", "MovieBox/4.0.02 (Android 14; Pixel 6)")
                     if (s.cookie.isNotBlank()) hdr.put("Cookie", s.cookie)
-                    streams.put(streamJson(s.url, hint = "", quality = if (s.height > 0) "${s.height}p" else "Auto",
+                    // Preserve adaptive format information when the provider URL exposes it.
+                    // streamJson also checks the URL suffix, but passing an explicit hint
+                    // keeps the intent clear and avoids the old unconditional MP4 fallback.
+                    val path = s.url.substringBefore("?").lowercase()
+                    val formatHint = when {
+                        path.endsWith(".m3u8") -> "HLS"
+                        path.endsWith(".mpd") -> "DASH"
+                        else -> ""
+                    }
+                    streams.put(streamJson(s.url, hint = formatHint, quality = if (s.height > 0) "${s.height}p" else "Auto",
                         name = "MovieBox ${if (s.height > 0) "${s.height}p" else "Auto"}", headers = hdr, langs = langName(resourceId), size = s.size))
                 }
                 r.subs.forEach { subs.put(subJson(it.first, it.second, it.third)) }
