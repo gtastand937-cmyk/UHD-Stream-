@@ -118,18 +118,27 @@ object ProviderHub {
             }
             MOVIEBOX -> {
                 val cards = JSONArray()
-                MovieBoxClient.catalogue(page).forEach { h ->
+                MovieBoxClient.catalogue(category, page).forEach { h ->
                     cards.put(JSONObject().put("id", h.id).put("name", h.name)
                         .put("year", h.year).put("isTv", h.isTv).put("poster", h.poster)
                         .put("description", "").put("adult", h.adult).put("rating", h.rating)
                         .put("genres", JSONArray(h.genres)))
                 }
                 if (cards.length() > 0) sections.put(JSONObject()
-                    .put("title", "MovieBox Trending").put("type", "MOVIEBOX_SECTION").put("items", cards))
+                    .put("title", when (category) {
+                        "movies" -> "MovieBox Movies"
+                        "series" -> "MovieBox Series"
+                        "anime" -> "MovieBox Anime"
+                        else -> "MovieBox Discover"
+                    }).put("type", "MOVIEBOX_SECTION").put("items", cards))
             }
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
-        JSONObject().put("ok", true).put("sections", sections).toString()
+        val result = JSONObject().put("ok", true).put("sections", sections)
+        if (provider == MOVIEBOX && sections.length() == 0) {
+            MovieBoxClient.lastError?.let { result.put("providerError", it) }
+        }
+        result.toString()
     }
 
     private fun filterSubject(name: String, got: String?, gotTv: Boolean, want: String, wantYear: String, isTv: Int) =

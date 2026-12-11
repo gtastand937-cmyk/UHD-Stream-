@@ -1088,7 +1088,7 @@ function dedupeCards(list){
 }
 async function nativeSearch(provider,term){
   const r=await provCall("provSearch",provider,term,"",-1);
-  if(!r||!r.ok)throw new Error(r?.error||provider+" catalogue unavailable");
+  if(!r||!r.ok||((r.items||[]).length===0&&r.providerError))throw new Error(r?.providerError||r?.error||provider+" catalogue unavailable");
   return (r.items||[]).map(x=>providerCard(x,provider));
 }
 async function initCatalog(){
@@ -1111,7 +1111,16 @@ function tabs(){
 $("#tabs").onclick=e=>{
   const b=e.target.closest('[data-i]');if(!b)return;const i=Number(b.dataset.i);if(!Number.isFinite(i))return;cur=CATALOG[i];mode="cat";$("#q").value="";tabs();reset()
 };
-function reset(){page=1;items=[];end=false;SEEN_TITLES=new Set();$("#grid").innerHTML="";$("#shelves").innerHTML="";$("#spotlight").hidden=true;$("#more").hidden=true;load()}
+function reset(){
+  // Invalidate an in-flight request before starting a fresh load. This is important
+  // when the adult filter or provider switches are changed while a catalogue is loading.
+  LOAD_TOKEN++;busy=false;page=1;items=[];end=false;SEEN_TITLES=new Set();
+  $("#grid").innerHTML="";$("#shelves").innerHTML="";$("#spotlight").hidden=true;$("#more").hidden=true;load();
+}
+function enabledNativeProviders(){
+  let off=[];try{off=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
+  return [{k:"castle",n:"Castle"},{k:"moviebox",n:"MovieBox"}].filter(p=>!off.includes(p.k));
+}
 
 let LOAD_TOKEN=0;
 async function load(){
@@ -1122,34 +1131,41 @@ async function load(){
     if(mode==="search"){
       const term=$("#q").value.trim();
       if(STRICT&&BLOCKED_SEARCH.test(term)){g.innerHTML='<div class="msg">This search is blocked by the adult-content filter.</div>';busy=false;$("#more").hidden=true;return}
-      jobs=[nativeSearch("moviebox",term),nativeSearch("castle",term)];
+      const enabled=enabledNativeProviders();
+      if(!enabled.length){g.innerHTML='<div class="msg">Enable MovieBox or Castle in Settings → Stream providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
+      jobs=enabled.map(p=>nativeSearch(p.k,term));
       const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
       g.innerHTML="";let all=[];
-      for(let i=0;i<results.length;i++){const r=results[i];if(r.status==="fulfilled")all.push(...r.value);else PROV_ERR[["moviebox","castle"][i]]=String(r.reason?.message||r.reason)}
-      const clean=dedupeCards(all);items=clean;draw(clean);if(!clean.length)g.innerHTML='<div class="msg">No results from MovieBox or Castle.</div>';
+      for(let i=0;i<results.length;i++){const r=results[i];if(r.status==="fulfilled")all.push(...r.value);else PROV_ERR[enabled[i].k]=String(r.reason?.message||r.reason)}
+      const clean=dedupeCards(all);items=clean;draw(clean);if(!clean.length)g.innerHTML='<div class="msg">No results from enabled providers.'+esc(provWhy())+'</div>';
       end=true;busy=false;$("#more").hidden=true;return;
     }
     // Browse the two native provider catalogues only.
+    const enabled=enabledNativeProviders();
     if(cur.kind==="discover"||cur.kind==="movies"||cur.kind==="series"||cur.kind==="anime"){
-      jobs=[provCall("provCatalogue","castle",cur.kind,page),
-            provCall("provCatalogue","moviebox",cur.kind,page)];
+      jobs=enabled.map(p=>provCall("provCatalogue",p.k,cur.kind,page));
     }
     const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
     $("#shelves").querySelectorAll(".loading-row").forEach(n=>n.remove());let added=false;
-    const providerNames=["Castle","MovieBox"];
-    for(let ri=0;ri<results.length;ri++){const r=results[ri];if(r.status!=="fulfilled"||!r.value?.ok)continue;
+    for(let ri=0;ri<results.length;ri++){const r=results[ri],provider=enabled[ri];if(r.status!=="fulfilled"||!r.value?.ok){if(provider)PROV_ERR[provider.k]=r.status==="rejected"?String(r.reason?.message||r.reason):String(r.value?.providerError||r.value?.error||"");continue}
+      PROV_ERR[provider.k]=String(r.value.providerError||"");
       const sections=r.value.sections||[];
       for(const sec of sections){if(sec.type==="BANNER")continue;
-        let list=(sec.items||[]).map(x=>providerCard(x,ri===0?"castle":"moviebox"));
+        let list=(sec.items||[]).map(x=>providerCard(x,provider.k));
         if(cur.kind==="movies")list=list.filter(x=>x.type==="movie");
         if(cur.kind==="series")list=list.filter(x=>x.type==="series");
         if(cur.kind==="anime")list=list.filter(x=>/anime|animation/i.test((x.genres||[]).join(" "))||/anime/i.test(sec.title||""));
-        const clean=dedupeCards(list);if(clean.length){added=true;items.push(...clean);draw(clean,`${sec.title||"Catalogue"} · ${providerNames[ri]}`)}
+        const clean=dedupeCards(list);if(clean.length){added=true;items.push(...clean);draw(clean,`${sec.title||"Catalogue"} · ${provider.n}`)}
       }
     }
-    if(!added&&items.length===0){$("#shelves").innerHTML='<div class="msg">MovieBox and Castle catalogues are unavailable. Check your connection and retry.</div>';end=true}
+    if(!added&&items.length===0){
+      const msg=!enabled.length?"Enable MovieBox or Castle in Settings → Stream providers.":
+        "No titles returned from enabled providers."+esc(provWhy());
+      $("#shelves").innerHTML=`<div class="msg">${msg}</div>`;end=true
+    }
     if(page>=3)end=true;else page++;
-  }catch(err){if(items.length===0){const message=`<div class="msg">Couldn't load provider catalogue.<br><small>${esc(err.message||"Unknown error")}</small><br><button onclick="reset()">Retry</button></div>`;if(mode==="search")g.innerHTML=message;else $("#shelves").innerHTML=message}}
+  }catch(err){if(tok!==LOAD_TOKEN)return;if(items.length===0){const message=`<div class="msg">Couldn't load provider catalogue.<br><small>${esc(err.message||"Unknown error")}</small><br><button onclick="reset()">Retry</button></div>`;if(mode==="search")g.innerHTML=message;else $("#shelves").innerHTML=message}}
+  if(tok!==LOAD_TOKEN)return;
   busy=false;$("#more").hidden=end||!items.length;
 }
 

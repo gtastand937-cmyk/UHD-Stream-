@@ -1,18 +1,15 @@
-UHD Stream native catalogue update
+UHD Stream native catalogue and provider-toggle repair
 
 Changes:
-- Home, Movies, Series and Anime browsing now request catalogue sections from Castle and MovieBox.
-- Added a MovieBox trending catalogue request using the existing signed native MovieBox client.
-- Added the Android WebView bridge method `provCatalogue` for provider catalogue requests.
-- Search remains native to MovieBox and Castle.
-- Removed the third-party Stremio add-on catalogue UI and excluded add-on versions from stream resolution.
-- Kept the Adult Content Lock enabled by default. Explicit/adult-marked titles are screened before display; mature ratings continue to use the existing playback confirmation behavior.
-- Removed stale public-catalogue references from the detail-view comment and unused TMDB setting read.
+- Castle and MovieBox remain the only native catalogue providers.
+- The Adult Content Lock now affects only title visibility and search filtering; it does not switch providers on or off.
+- Provider switches in Settings now control catalogue browsing, search and stream resolution consistently.
+- Changing a provider switch refreshes the catalogue immediately.
+- Changing the adult-content setting invalidates any in-flight catalogue request and starts a fresh load, preventing the app from remaining blank after a toggle.
+- MovieBox catalogue requests are category-specific; Castle catalogue handling is unchanged.
+- Provider errors are surfaced in the empty-state message instead of being silently discarded.
 
 Validation:
-- JavaScript syntax checks passed for the inline app script and sources.js.
-- Kotlin syntax pass reported no parser/expecting errors.
-- A full Android Gradle build could not be run in this environment because Gradle/Android build tooling is not installed.
-
-Note:
-- MovieBox catalogue endpoint response shapes can vary by region/version. The adapter accepts common list keys (items/list/subjects/rows/recommendList) and returns an empty catalogue if the upstream response differs.
+- JavaScript syntax checks passed for the app's inline script and sources.js.
+- Kotlin source delimiter/balance checks passed.
+- A full Android Gradle build and live provider test could not be run in this environment because Gradle/Android build tooling and live upstream access are unavailable.

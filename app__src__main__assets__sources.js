@@ -77,6 +77,9 @@ $("#provList").onclick=e=>{
   const k=e.target.dataset.prov;if(!k)return;
   OFF.has(k)?OFF.delete(k):OFF.add(k);
   saveJson("provOff1",[...OFF]);renderSources();
+  // Refresh the catalogue immediately so enabled/disabled providers take effect
+  // without requiring an app restart.
+  if(typeof reset==="function")reset();
 };
 if($("#addonList")) $("#addonList").onclick=()=>{};
 if($("#addonAdd")) $("#addonAdd").onclick=async()=>{
