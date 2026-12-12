@@ -8,6 +8,7 @@ const OFF=new Set((loadJson("provOff1",[])||[]).filter(k=>k!=="moviebox"));
 let ADDONS=loadJson("addons1",[]);
 const addonKey=a=>"stremio:"+a.url;
 function provLabel(k){
+  if(k&&String(k).startsWith("vega:")&&window.VegaHub){const vp=VegaHub.getProvider(String(k).slice(5));if(vp)return vp.display_name}
   const p=PROVS.find(x=>x.k===k);if(p)return p.n;
   const a=ADDONS.find(x=>addonKey(x)===k);return a?a.name:k;
 }

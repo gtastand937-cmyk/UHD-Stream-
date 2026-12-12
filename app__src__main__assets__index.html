@@ -903,6 +903,29 @@ document.addEventListener("DOMContentLoaded",()=>{
     <div class="cardbox" id="provList"></div>
   </div>
 
+  <div class="set-group" id="vegaSetGroup">
+    <div class="set-title">Vega providers (catalogue, streaming &amp; downloads)</div>
+    <div class="cardbox" style="padding:12px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <input id="vegaQ" type="search" placeholder="Filter Vega providers…" style="flex:1;min-width:140px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#15120c;color:var(--tx);font-size:13px">
+        <select id="vegaType" aria-label="Vega provider region" style="padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#15120c;color:var(--tx);font-size:13px">
+          <option value="">All types</option>
+          <option value="global">Global</option>
+          <option value="india">India</option>
+          <option value="english">English</option>
+          <option value="anime">Anime</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <button class="sn" id="vegaRefresh" type="button">↻ Refresh manifest</button>
+        <button class="sn" id="vegaReset" type="button">Reset defaults</button>
+        <label style="font-size:12px;color:var(--mu);display:flex;align-items:center;gap:5px;margin-left:auto"><input type="checkbox" id="vegaShowDis"> Show disabled</label>
+      </div>
+      <div id="vegaMetaMsg" style="font-size:12px;color:var(--mu);margin-bottom:8px"></div>
+      <div id="vegaProvList" style="max-height:360px;overflow:auto"></div>
+    </div>
+  </div>
+
 </section>
 
 <section id="livePanel" class="page-panel" hidden>
@@ -992,6 +1015,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   </div>
 </div>
 
+<script src="vega.js"></script>
 <script src="sources.js" defer></script>
 <script>
 const DEF={wp:"",mp:"",base:"",proxy:""};
@@ -1126,7 +1150,10 @@ const BLOCKED_SEARCH={test:t=>HARD_CORE.test(String(t))||HARD_NAMES.test(String(
 
 // ---- Native provider catalogue adapters (Castle only) ----
 function providerCard(x,provider){
-  return {id:String(x.id||""),source:"provider",provider,type:x.isTv?"series":"movie",title:String(x.name||""),
+  const isVega=!!x.vegaProvider;
+  return {id:String(x.id||""),source:isVega?"vega":"provider",provider:isVega?("vega:"+x.vegaProvider):provider,
+    vegaProvider:x.vegaProvider||"",vegaLink:x.vegaLink||"",
+    type:x.isTv?"series":"movie",title:String(x.name||""),
     image:String(x.poster||""),background:String(x.poster||""),genres:Array.isArray(x.genres)?x.genres:[],
     adult:x.adult===true||x.isAdult===true||x.is_adult===true,
     rating:String(x.rating||x.ageRating||x.contentRating||""),
@@ -1145,6 +1172,7 @@ async function nativeSearch(provider,term){
 }
 async function initCatalog(){
   if(CATALOG.length)return;
+  if(window.VegaHub){try{await VegaHub.init();renderVegaSettings()}catch(e){}}
   CATALOG=[
     {title:"Discover",kind:"discover"},
     {title:"Movies",kind:"movies"},
@@ -1183,7 +1211,48 @@ function renderProviderSettings(){
     const key=btn.dataset.provider;
     current=btn.classList.contains("on")?[...new Set([...current,key])]:current.filter(x=>x!==key);
     localStorage.setItem("provOff1",JSON.stringify(current));
-    renderProviderSettings();reset();
+    renderProviderSettings();
+function renderVegaSettings(){
+  const host=$("#vegaProvList");if(!host||!window.VegaHub)return;
+  const all=VegaHub.getManifest();
+  const q=($("#vegaQ")?.value||"").trim().toLowerCase();
+  const typ=$("#vegaType")?.value||"";
+  const showDis=!!$("#vegaShowDis")?.checked;
+  const filtered=all.filter(p=>{
+    if(!showDis&&p.disabled&&!VegaHub.isEnabled(p.value))return false;
+    if(typ&&p.type!==typ)return false;
+    if(q&&!(`${p.display_name} ${p.value} ${p.type}`.toLowerCase().includes(q)))return false;
+    return true;
+  });
+  const enCount=VegaHub.getEnabledProviders().length;
+  const msg=$("#vegaMetaMsg");
+  if(msg)msg.textContent=`${enCount} enabled · ${all.length} total in manifest`;
+  host.innerHTML=filtered.map(p=>{
+    const on=VegaHub.isEnabled(p.value);
+    const icon=p.icon?`<img src="${esc(p.icon)}" alt="" style="width:24px;height:24px;border-radius:6px;object-fit:cover;margin-right:8px;vertical-align:middle" onerror="this.remove()">`:"";
+    const badge=`${esc(p.type||"global")} · v${esc(p.version||"1.0")}${p.disabled?" · disabled upstream":""}`;
+    return `<div class="set-row"><div class="set-row-text" style="display:flex;align-items:center">${icon}<div><b>${esc(p.display_name)}</b><small>${badge}</small></div></div><button class="set-switch ${on?"on":""}" data-vega="${esc(p.value)}" role="switch" aria-checked="${on}" aria-label="${esc(p.display_name)}"></button></div>`;
+  }).join("")||'<div style="font-size:12px;color:var(--mu);padding:8px">No matching Vega providers.</div>';
+  host.querySelectorAll("[data-vega]").forEach(btn=>btn.onclick=()=>{
+    const val=btn.dataset.vega;
+    VegaHub.setEnabled(val,!btn.classList.contains("on"));
+    renderVegaSettings();
+    if(typeof reset==="function")reset();
+  });
+}
+if($("#vegaQ"))$("#vegaQ").oninput=renderVegaSettings;
+if($("#vegaType"))$("#vegaType").onchange=renderVegaSettings;
+if($("#vegaShowDis"))$("#vegaShowDis").onchange=renderVegaSettings;
+if($("#vegaReset"))$("#vegaReset").onclick=()=>{if(window.VegaHub){VegaHub.resetDefaults();renderVegaSettings();reset()}};
+if($("#vegaRefresh"))$("#vegaRefresh").onclick=async()=>{
+  if(!window.VegaHub)return;
+  const btn=$("#vegaRefresh"),msg=$("#vegaMetaMsg");
+  btn.disabled=true;if(msg)msg.textContent="Refreshing manifest…";
+  try{await VegaHub.refreshManifest(false);renderVegaSettings();if(msg)msg.textContent="Manifest updated ("+VegaHub.getManifest().length+" providers)."}
+  catch(e){if(msg)msg.textContent="Refresh failed: "+(e.message||e)}
+  btn.disabled=false;
+};
+if(window.VegaHub){VegaHub.init().then(renderVegaSettings).catch(()=>{})}reset();
   });
 }
 renderProviderSettings();
@@ -1198,22 +1267,32 @@ async function load(){
       const term=$("#q").value.trim();
       if(BLOCKED_SEARCH.test(term)){g.innerHTML='<div class="msg">Explicit adult searches are not supported.</div>';busy=false;$("#more").hidden=true;return}
       const enabled=enabledNativeProviders();
-      if(!enabled.length){g.innerHTML='<div class="msg">Enable a provider in Settings → Stream providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
-      jobs=enabled.map(p=>nativeSearch(p.k,term));
+      const vegaEn=window.VegaHub?VegaHub.getEnabledProviders():[];
+      if(!enabled.length&&!vegaEn.length){g.innerHTML='<div class="msg">Enable a provider in Settings → Stream providers or Vega providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
+      const allSearchSources=[
+        ...enabled.map(p=>({k:p.k,fn:()=>nativeSearch(p.k,term)})),
+        ...vegaEn.map(vp=>({k:"vega:"+vp.value,fn:()=>VegaHub.search(vp.value,term,1).then(r=>(r.items||[]).map(x=>providerCard(x,"vega:"+vp.value)))}))
+      ];
+      jobs=allSearchSources.map(s=>s.fn());
       const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
       g.innerHTML="";let all=[];
-      for(let i=0;i<results.length;i++){const r=results[i];if(r.status==="fulfilled")all.push(...r.value);else PROV_ERR[enabled[i].k]=String(r.reason?.message||r.reason)}
+      for(let i=0;i<results.length;i++){const r=results[i];if(r.status==="fulfilled")all.push(...r.value);else PROV_ERR[allSearchSources[i].k]=String(r.reason?.message||r.reason)}
       const clean=dedupeCards(all);items=clean;draw(clean);if(!clean.length)g.innerHTML='<div class="msg">No results from enabled providers.'+esc(provWhy())+'</div>';
       end=true;busy=false;$("#more").hidden=true;return;
     }
-    // Browse the native Castle catalogue only.
+    // Browse enabled native providers + enabled Vega providers.
     const enabled=enabledNativeProviders();
+    const vegaEn=window.VegaHub?VegaHub.getEnabledProviders():[];
+    const catSources=[
+      ...enabled.map(p=>({k:p.k,n:p.n,fn:()=>provCall("provCatalogue",p.k,cur.kind,page)})),
+      ...vegaEn.map(vp=>({k:"vega:"+vp.value,n:vp.display_name,fn:()=>VegaHub.catalogue(vp.value,cur.kind,page)}))
+    ];
     if(cur.kind==="discover"||cur.kind==="movies"||cur.kind==="series"||cur.kind==="anime"){
-      jobs=enabled.map(p=>provCall("provCatalogue",p.k,cur.kind,page));
+      jobs=catSources.map(s=>s.fn());
     }
     const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
     $("#shelves").querySelectorAll(".loading-row").forEach(n=>n.remove());let added=false;
-    for(let ri=0;ri<results.length;ri++){const r=results[ri],provider=enabled[ri];if(r.status!=="fulfilled"||!r.value?.ok){if(provider)PROV_ERR[provider.k]=r.status==="rejected"?String(r.reason?.message||r.reason):String(r.value?.providerError||r.value?.error||"");continue}
+    for(let ri=0;ri<results.length;ri++){const r=results[ri],provider=catSources[ri];if(r.status!=="fulfilled"||!r.value?.ok){if(provider)PROV_ERR[provider.k]=r.status==="rejected"?String(r.reason?.message||r.reason):String(r.value?.providerError||r.value?.error||"");continue}
       PROV_ERR[provider.k]=String(r.value.providerError||"");
       const sections=r.value.sections||[];
       for(const sec of sections){if(sec.type==="BANNER")continue;
@@ -1334,7 +1413,49 @@ async function openDet(it){
   try{
     let m=null;
     m={id:it.id,type:it.type,name:it.title,poster:it.image,background:it.background,genres:it.genres||[],description:it.description||"",releaseInfo:it.releaseInfo||"",videos:[]};
-    try{const cm=await cinemetaFor(it);if(cm)mergeMeta(m,cm)}catch(e){}
+    let vegaInfo=null;
+    if(it.source==="vega"&&it.vegaProvider&&it.vegaLink&&window.VegaHub){
+      try{
+        const vr=await VegaHub.meta(it.vegaProvider,it.vegaLink);
+        if(vr&&vr.ok&&vr.meta){
+          vegaInfo=vr.meta;
+          if(vegaInfo.title)m.name=vegaInfo.title;
+          if(vegaInfo.synopsis)m.description=vegaInfo.synopsis;
+          if(vegaInfo.image){m.poster=vegaInfo.image;if(!m.background)m.background=vegaInfo.image}
+          if(vegaInfo.type==="series"||vegaInfo.type==="tv")m.type="series";
+          else if(vegaInfo.type==="movie")m.type="movie";
+          if(Array.isArray(vegaInfo.tags)&&vegaInfo.tags.length)m.genres=vegaInfo.tags;
+          if(Array.isArray(vegaInfo.cast)&&vegaInfo.cast.length)m.cast=vegaInfo.cast;
+          if(vegaInfo.rating)m.imdbRating=vegaInfo.rating;
+          if(vegaInfo.imdbId)m.imdb_id=vegaInfo.imdbId;
+        }
+      }catch(e){}
+    }
+    try{const cm=await cinemetaFor({...it,title:m.name,imdb_id:m.imdb_id||it.imdb_id,type:m.type});if(cm)mergeMeta(m,cm)}catch(e){}
+    if(vegaInfo&&Array.isArray(vegaInfo.linkList)&&vegaInfo.linkList.length){
+      m._vegaProvider=it.vegaProvider;
+      m._vegaLink=it.vegaLink;
+      m._vegaLinkList=vegaInfo.linkList;
+      if((!m.videos||!m.videos.length)&&vegaInfo.linkList.some(l=>l.episodesLink||(l.directLinks&&l.directLinks.length>1))){
+        m.type="series";
+        const vids=[];
+        for(let si=0;si<vegaInfo.linkList.length;si++){
+          const ll=vegaInfo.linkList[si];
+          const sNum=si+1;
+          if(Array.isArray(ll.directLinks)&&ll.directLinks.length>1){
+            ll.directLinks.forEach((dl,ei)=>vids.push({season:sNum,episode:ei+1,title:dl.title||""}));
+          }else if(ll.episodesLink){
+            try{
+              const epR=await VegaHub.episodes(it.vegaProvider,ll.episodesLink);
+              if(epR.ok&&epR.episodes.length){
+                epR.episodes.forEach((ep,ei)=>vids.push({season:sNum,episode:ei+1,title:ep.title||""}));
+              }
+            }catch(e){}
+          }
+        }
+        if(vids.length)m.videos=vids;
+      }
+    }
     if(!m||!m.name)throw new Error("No detail data found");
     if(!isAllowedTitle({...m,title:m.name||it.title},true)){
       $("#det").classList.remove("open");
@@ -1471,7 +1592,7 @@ function renderDet(it,m){
   const year=String(m.releaseInfo||it.releaseInfo||"").slice(0,4);
   const unreleasedDate=isUnreleased(m,year);
   const trailer=extractTrailer(m);
-  D={id:m.id||it.id,type:m.type||it.type,title:cleanTitle,origTitle,altTitles,year,seasons,se:0,ep:0,vers:[],v:0,mature:!!(it._mature||needsAgeConfirm(m)),unreleased:unreleasedDate,trailer,unavailable:false};
+  D={id:m.id||it.id,type:m.type||it.type,title:cleanTitle,origTitle,altTitles,year,seasons,se:0,ep:0,vers:[],v:0,mature:!!(it._mature||needsAgeConfirm(m)),unreleased:unreleasedDate,trailer,unavailable:false,_vegaProvider:m._vegaProvider||"",_vegaLink:m._vegaLink||"",_vegaLinkList:m._vegaLinkList||null};
   const meta=[year,m.country].filter(Boolean).join(" · ");
   const stars=(m.cast||[]).filter(Boolean).slice(0,6).join(", ");
 
@@ -1592,12 +1713,48 @@ async function resolveProviderForTitle(title,year){
       cache[p.k]=out;return out;
     }catch(e){PROV_ERR[p.k]=String(e&&e.message||e).slice(0,80);return []}
   });
-  const all=(await Promise.all(jobs)).flat();
+  const vegaJobs=(window.VegaHub?VegaHub.getEnabledProviders():[]).map(async vp=>{
+    const pk="vega:"+vp.value;
+    if(cache[pk])return cache[pk];
+    try{
+      if(typeof D!=="undefined"&&D&&D._vegaProvider===vp.value&&Array.isArray(D._vegaLinkList)&&D._vegaLinkList.length){
+        const out=D._vegaLinkList.map(ll=>({
+          provider:pk,pname:vp.display_name,pkey:pk,
+          lang:[ll.quality,ll.title].filter(Boolean).join(" · ")||"Original",
+          resId:"",subjectId:D._vegaLink||"",detailPath:"",isTv:isTv===1?1:0,
+          episodesLink:ll.episodesLink||"",directLinks:ll.directLinks||null,
+          fallbackSubjectId:"",fallbackDetailPath:""
+        }));
+        cache[pk]=out;return out;
+      }
+      const r=await VegaHub.search(vp.value,String(title||""),1);
+      const it=(r&&r.ok&&r.items&&r.items[0])||null;
+      if(!it){PROV_ERR[pk]="";return []}
+      PROV_ERR[pk]="";
+      const out=[{
+        provider:pk,pname:vp.display_name,pkey:pk,lang:"Original",resId:"",
+        subjectId:it.vegaLink||it.id,detailPath:"",isTv:isTv===1?1:0,
+        needsMetaLookup:true,fallbackSubjectId:"",fallbackDetailPath:""
+      }];
+      cache[pk]=out;return out;
+    }catch(e){PROV_ERR[pk]=String(e&&e.message||e).slice(0,80);return []}
+  });
+  const all=(await Promise.all([...jobs,...vegaJobs])).flat();
   return all.length?all:null;
 }
 async function requestPlay(v,withEpisode,se,ep,isDl){
   if(!v||!v.provider)return null;
   if(v.provider.startsWith("stremio:"))return requestAddon(v,se,ep);
+  if(v.provider.startsWith("vega:")&&window.VegaHub){
+    try{
+      const r=await VegaHub.streams(v.provider.slice(5),v,withEpisode?(se||1):1,withEpisode?(ep||1):1);
+      if(!r||!r.ok){PROV_ERR[v.provider]=(r&&r.error)||"no response";return null}
+      PROV_ERR[v.provider]="";
+      const subs=(r.subs||[]).filter(c=>c&&c.url);
+      const streams=(r.streams||[]).map(s=>({...s,langs:s.langs||v.lang||"",subtitles:s.subtitles||subs,_caps:s.subtitles||subs}));
+      return {code:0,data:{hasResource:true,streams}};
+    }catch(e){PROV_ERR[v.provider]=String(e&&e.message||e).slice(0,80);return null}
+  }
   try{
     const r=await provCall("provStreams",v.provider,String(v.subjectId||""),v.isTv?1:0,withEpisode?(se||1):1,withEpisode?(ep||1):1,String(v.resId||""));
     if(!r||!r.ok){PROV_ERR[v.provider]=(r&&r.error)||"no response";return null}

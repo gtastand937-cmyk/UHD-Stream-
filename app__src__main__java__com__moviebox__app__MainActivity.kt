@@ -228,6 +228,50 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+
+        // Extended native HTTP for Vega provider runtime: returns status, base64 body, response headers JSON, and final URL.
+        @JavascriptInterface
+        fun httpRequestEx(id: Int, method: String, url: String, headersJson: String, bodyStr: String, followRedirects: Boolean) {
+            thread {
+                var status = 0
+                var body = ByteArray(0)
+                val respHeaders = JSONObject()
+                var finalUrl = url
+                try {
+                    val verb = method.uppercase()
+                    val c = URL(url).openConnection() as HttpURLConnection
+                    c.requestMethod = verb
+                    c.connectTimeout = 15000
+                    c.readTimeout = 20000
+                    c.instanceFollowRedirects = followRedirects
+                    c.setRequestProperty("User-Agent", UA)
+                    c.setRequestProperty("Accept", "text/html,application/json,*/*")
+                    val h = JSONObject(headersJson)
+                    h.keys().forEach { k -> c.setRequestProperty(k, h.optString(k)) }
+                    if (bodyStr.isNotEmpty() && verb != "GET" && verb != "HEAD") {
+                        c.doOutput = true
+                        c.outputStream.use { os -> os.write(bodyStr.toByteArray(Charsets.UTF_8)) }
+                    }
+                    status = c.responseCode
+                    finalUrl = c.url?.toString() ?: url
+                    c.headerFields?.forEach { (k, vals) ->
+                        if (k != null && vals != null && vals.isNotEmpty()) {
+                            respHeaders.put(k.lowercase(), vals.joinToString(", "))
+                        }
+                    }
+                    val stream = if (status in 200..299) c.inputStream else c.errorStream
+                    body = readCapped(stream)
+                } catch (e: Exception) {
+                    status = 0
+                    body = (e.message ?: "Network error").toByteArray(Charsets.UTF_8)
+                }
+                val b64 = Base64.encodeToString(body, Base64.NO_WRAP)
+                val hdrJson = JSONObject.quote(respHeaders.toString())
+                val urlJson = JSONObject.quote(finalUrl)
+                runOnUiThread { web.evaluateJavascript("window.__natEx($id,$status,'$b64',$hdrJson,$urlJson)", null) }
+            }
+        }
+
         // ---- Provider integration (Castle) ----
         // Each call runs on its own thread and answers through the same window.__nat(id, status, base64)
         // callback as httpGet. ProviderHub never throws; failures come back as {"ok":false,"error":...}.

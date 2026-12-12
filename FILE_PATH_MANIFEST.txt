@@ -52,3 +52,5 @@ MOVIEBOX_WEB_INTEGRATION_NOTES.txt  <-  MOVIEBOX_WEB_INTEGRATION_NOTES.txt
 app/src/main/assets/tv.js  <-  app__src__main__assets__tv.js
 app/src/main/assets/intro.mp4  <-  app__src__main__assets__intro.mp4
 app/src/main/assets/intro_9x16.mp4  <-  app__src__main__assets__intro_9x16.mp4
+app/src/main/assets/vega.js  <-  app__src__main__assets__vega.js
+app/src/main/assets/vega-manifest.json  <-  app__src__main__assets__vega-manifest.json
