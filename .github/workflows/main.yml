@@ -47,8 +47,8 @@ jobs:
                   destination = Path(destination_text.strip())
                   source = Path(source_text.strip())
               # Also accept tab-separated: flattened_filename<TAB>original/path
-              elif "\\t" in raw:
-                  source_text, destination_text = raw.split("\\t", 1)
+              elif "\t" in raw:
+                  source_text, destination_text = raw.split("\t", 1)
                   source = Path(source_text.strip())
                   destination = Path(destination_text.strip())
               else:
@@ -96,8 +96,22 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build debug APK (retries on download errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "=== Build attempt $attempt ==="
+            if gradle assembleDebug --no-daemon \
+                 -Dorg.gradle.internal.http.connectionTimeout=60000 \
+                 -Dorg.gradle.internal.http.socketTimeout=120000 \
+                 -Dorg.gradle.internal.repository.max.retries=6 \
+                 -Dorg.gradle.internal.repository.initial.backoff=3000; then
+              exit 0
+            fi
+            echo "Build failed, waiting before retry..."
+            sleep $((attempt * 60))
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -105,4 +119,3 @@ jobs:
           name: UHD-Stream-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
