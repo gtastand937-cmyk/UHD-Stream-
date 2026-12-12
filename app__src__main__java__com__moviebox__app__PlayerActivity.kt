@@ -293,11 +293,25 @@ class PlayerActivity : AppCompatActivity() {
 
     private val tvMode by lazy { getSharedPreferences("ui", MODE_PRIVATE).getString("mode", "") == "tv" }
 
+    private fun ctrlView(name: String): View? =
+        playerView.findViewById(resources.getIdentifier(name, "id", packageName))
+
+    private fun makeFocusable(v: View) {
+        if (v is android.view.ViewGroup) {
+            for (i in 0 until v.childCount) makeFocusable(v.getChildAt(i))
+        } else if (v.isFocusable && v !== topBar) {
+            v.isFocusableInTouchMode = true
+            v.setOnFocusChangeListener { x, has -> x.setBackgroundColor(if (has) 0x55E9C77B else 0) }
+        }
+    }
+
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val p = playerView.player ?: return super.dispatchKeyEvent(event)
         val down = event.action == android.view.KeyEvent.ACTION_DOWN
         val first = down && event.repeatCount == 0
         val inBar = topBar.hasFocus()
+        val focused = currentFocus
+        val inCtrl = !inBar && focused != null && focused !== playerView && playerView.hasFocus()
         fun seek(ms: Long) {
             val end = if (p.duration > 0) p.duration else Long.MAX_VALUE
             p.seekTo((p.currentPosition + ms).coerceIn(0L, end))
@@ -313,37 +327,55 @@ class PlayerActivity : AppCompatActivity() {
             android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> if (first && hasNextEpisode()) nextEpisode()
             else -> {
                 if (!tvMode) return super.dispatchKeyEvent(event)
+                if (inBar) {
+                    if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if (first) { topBar.clearFocus(); (ctrlView("exo_play_pause") ?: playerView).requestFocus() }
+                        return true
+                    }
+                    if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+                        if (!down) { topBar.clearFocus(); playerView.requestFocus() }
+                        return true
+                    }
+                    return super.dispatchKeyEvent(event)
+                }
+                if (inCtrl) {
+                    if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+                        if (!down) { focused?.clearFocus(); playerView.requestFocus(); playerView.hideController() }
+                        return true
+                    }
+                    playerView.showController()
+                    if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+                        val next = focused?.focusSearch(View.FOCUS_UP)
+                        if (next == null || next === focused || !isInside(next, playerView)) {
+                            if (first) topBar.getChildAt(0)?.requestFocus()
+                            return true
+                        }
+                    }
+                    return super.dispatchKeyEvent(event)
+                }
                 when (event.keyCode) {
-                    android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        if (inBar) return super.dispatchKeyEvent(event)
-                        if (down) seek(if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT) -10_000 else 10_000)
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> if (down) seek(-10_000)
+                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) seek(10_000)
+                    android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> if (first) toggle()
+                    android.view.KeyEvent.KEYCODE_DPAD_UP -> if (first) {
+                        playerView.showController(); topBar.visibility = View.VISIBLE
+                        topBar.getChildAt(0)?.requestFocus()
                     }
-                    android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> {
-                        if (inBar) return super.dispatchKeyEvent(event)
-                        if (first) toggle()
-                    }
-                    android.view.KeyEvent.KEYCODE_DPAD_UP -> {
-                        if (first) {
-                            playerView.showController()
-                            topBar.visibility = View.VISIBLE
-                            if (!inBar) topBar.getChildAt(0)?.requestFocus()
-                        }
-                    }
-                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (first) {
-                            if (inBar) { topBar.clearFocus(); playerView.requestFocus() }
-                            playerView.showController()
-                        }
-                    }
-                    android.view.KeyEvent.KEYCODE_BACK -> {
-                        if (inBar) { if (!down) { topBar.clearFocus(); playerView.requestFocus() } }
-                        else return super.dispatchKeyEvent(event)
+                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> if (first) {
+                        playerView.showController()
+                        (ctrlView("exo_play_pause") ?: playerView).requestFocus()
                     }
                     else -> return super.dispatchKeyEvent(event)
                 }
             }
         }
         return true
+    }
+
+    private fun isInside(v: View, root: View): Boolean {
+        var x: View? = v
+        while (x != null) { if (x === root) return true; x = x.parent as? View }
+        return false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -458,6 +490,7 @@ class PlayerActivity : AppCompatActivity() {
             it.text = aspectNames[aspect]
         }
         topBar.addView(aspectBtn)
+        makeFocusable(playerView)
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
             topBar.visibility = v
         })
