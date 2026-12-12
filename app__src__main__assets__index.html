@@ -804,10 +804,11 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 #iline i{position:absolute;left:0;top:0;height:100%;width:0;background:linear-gradient(90deg,transparent,#e9c77b,#fff);box-shadow:0 0 10px 1px #e9c77bcc,0 0 28px 4px #e9c77b66;transition:width .6s ease-out}
 #intro.go #iline{opacity:0}
 </style>
-<div id="intro"><video id="introV" src="intro.mp4" autoplay playsinline preload="auto"></video><div id="iline"><i></i></div></div>
+<div id="intro"><video id="introV" autoplay playsinline preload="auto"></video><div id="iline"><i></i></div></div>
 <script>
 (function(){
 const el=document.getElementById("intro"),v=document.getElementById("introV"),ln=document.getElementById("iline"),bar=ln.querySelector("i");
+v.src=(window.innerHeight>window.innerWidth)?"intro_9x16.mp4":"intro.mp4";
 let ended=false,ready=false,done=false,pct=0;
 const tick=setInterval(()=>{if(done)return;pct+=(90-pct)*.05;bar.style.width=pct+"%"},150);
 function finish(){if(done)return;done=true;clearInterval(tick);bar.style.width="100%";el.classList.add("go");
