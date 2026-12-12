@@ -275,6 +275,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun barBtn(text: String, onClick: (Button) -> Unit) = Button(this).apply {
+        isFocusable = true
+        isFocusableInTouchMode = true
         setOnFocusChangeListener { v, has ->
             v.setBackgroundColor(if (has) 0x44E9C77B else Color.TRANSPARENT)
         }
@@ -396,6 +398,8 @@ class PlayerActivity : AppCompatActivity() {
         playerView = PlayerView(this).apply {
             resizeMode = aspectModes[aspect]
             setShowSubtitleButton(false)
+            isFocusable = true
+            isFocusableInTouchMode = true
         }
         playerView.subtitleView?.let { sv ->
             (sv.parent as? android.view.ViewGroup)?.removeView(sv)
@@ -714,6 +718,8 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 isClickable = true
                 isFocusable = true
+                isFocusableInTouchMode = true
+                setOnFocusChangeListener { v, has -> v.alpha = if (has) 1f else 0.75f; v.setBackgroundColor(if (has) 0x44E9C77B else 0) }
                 setOnClickListener { dlg.dismiss(); onPick(i) }
             }
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

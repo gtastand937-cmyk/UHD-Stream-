@@ -2,7 +2,7 @@
 const KEY="ui_mode",q=s=>document.querySelector(s);
 const st=document.createElement("style");
 st.textContent=`
-html.tv{font-size:18px;scroll-behavior:smooth;--g:#e9c77b;--rail:64px}
+html.tv{font-size:16px;scroll-behavior:smooth;--g:#e9c77b;--rail:64px}
 html.tv body{padding:0 0 0 var(--rail);background:#07070a!important}
 html.tv *{backdrop-filter:none!important}
 html.tv #bnav{position:fixed;inset:0 auto 0 0;width:var(--rail);height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0 10px;transform:none;margin:0;border:0;border-radius:0;background:linear-gradient(90deg,#000 55%,#000c)!important}
@@ -67,7 +67,7 @@ html.tv #dlModal button,html.tv #dlModal [tabindex]{min-height:52px;border-radiu
 html.tv #dlModal :focus{background:#e9c77b2e!important;transform:none}
 html.tv .dl-card{padding:16px 20px}
 @media (max-height:560px){
-html.tv{font-size:15px}
+html.tv{font-size:14px}
 html.tv header{height:46px}
 html.tv #dlModal{background:#000}
 html.tv #dlModal .dls{max-width:none;width:100%;height:100%;margin:0;border-radius:0;border:0}
