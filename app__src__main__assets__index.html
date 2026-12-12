@@ -794,6 +794,59 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
+<style>
+#intro{position:fixed;inset:0;z-index:2000000;background:radial-gradient(ellipse at 50% 55%,#1a1408 0,#050505 62%);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .7s,transform .9s}
+#intro.out{opacity:0;transform:scale(1.06);pointer-events:none}
+#intro h1{margin:0 0 34px;font:800 clamp(28px,6vw,64px)/1 system-ui,Roboto,sans-serif;letter-spacing:.32em;color:#f3dfa9;text-indent:.32em;opacity:0;animation:inT 1.6s .2s forwards;text-shadow:0 0 22px #e9c77b88,0 0 60px #e9c77b44}
+#intro h1 b{color:#fff}
+#iline{position:relative;width:min(62vw,560px);height:3px;border-radius:3px;background:#ffffff14;overflow:visible}
+#iline i{position:absolute;left:0;top:0;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#8f682b,#f3dfa9 60%,#fff);box-shadow:0 0 12px 2px #e9c77bcc,0 0 38px 8px #e9c77b66,0 0 90px 18px #e9c77b33;transition:width .5s ease-out}
+#iline i::after{content:"";position:absolute;right:-6px;top:-5px;width:14px;height:13px;border-radius:50%;background:#fff;filter:blur(3px);box-shadow:0 0 22px 8px #fff9}
+#intro.hit h1{animation:none;opacity:1;transform:scale(1.05);transition:transform .6s;text-shadow:0 0 30px #fff,0 0 90px #e9c77b}
+@keyframes inT{from{opacity:0;transform:scale(.92);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+</style>
+<div id="intro"><h1>UHD <b>STREAM</b></h1><div id="iline"><i></i></div></div>
+<script>
+(function(){
+const el=document.getElementById("intro"),bar=el.querySelector("i");let ac,done=false,pct=0,t0=Date.now();
+function rev(c,sec){const n=c.sampleRate*sec,b=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}return b}
+function noise(c,sec){const b=c.createBuffer(1,c.sampleRate*sec,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function riser(){try{
+  ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume();
+  const m=ac.createGain();m.gain.value=.9;const cv=ac.createConvolver();cv.buffer=rev(ac,2.8);const wet=ac.createGain();wet.gain.value=.45;
+  m.connect(ac.destination);m.connect(cv);cv.connect(wet);wet.connect(ac.destination);ac._m=m;
+  const t=ac.currentTime;
+  [55,82.4,110].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type="sawtooth";o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.5,t+6);
+    const lp=ac.createBiquadFilter();lp.type="lowpass";lp.frequency.setValueAtTime(120,t);lp.frequency.exponentialRampToValueAtTime(900,t+6);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09/(i+1),t+3);o.connect(lp);lp.connect(g);g.connect(m);o.start(t);o.stop(t+7);ac["_o"+i]=g});
+  const n=ac.createBufferSource();n.buffer=noise(ac,7);const bp=ac.createBiquadFilter();bp.type="bandpass";bp.Q.value=1.2;bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(5000,t+6);
+  const ng=ac.createGain();ng.gain.setValueAtTime(0,t);ng.gain.linearRampToValueAtTime(.12,t+5);n.connect(bp);bp.connect(ng);ng.connect(m);n.start(t);n.stop(t+7);ac._ng=ng;
+}catch(e){}}
+function hit(){try{
+  if(!ac)return;const t=ac.currentTime,m=ac._m;
+  for(const k in ac){if(k[0]==="_"&&ac[k].gain&&k!=="_m"){ac[k].gain.cancelScheduledValues(t);ac[k].gain.setTargetAtTime(0,t,.05)}}
+  const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(34,t+1.4);
+  g.gain.setValueAtTime(1.1,t);g.gain.exponentialRampToValueAtTime(.001,t+2.6);o.connect(g);g.connect(m);o.start(t);o.stop(t+2.7);
+  const n=ac.createBufferSource();n.buffer=noise(ac,1.5);const lp=ac.createBiquadFilter();lp.type="lowpass";lp.frequency.setValueAtTime(4000,t);lp.frequency.exponentialRampToValueAtTime(120,t+1.2);
+  const ng=ac.createGain();ng.gain.setValueAtTime(.7,t);ng.gain.exponentialRampToValueAtTime(.001,t+1.4);n.connect(lp);lp.connect(ng);ng.connect(m);n.start(t);
+  [220,277.2,329.6,440].forEach(f=>{const x=ac.createOscillator(),y=ac.createGain();x.type="triangle";x.frequency.value=f;y.gain.setValueAtTime(0,t);y.gain.linearRampToValueAtTime(.07,t+.05);y.gain.exponentialRampToValueAtTime(.001,t+3);x.connect(y);y.connect(m);x.start(t);x.stop(t+3.1)});
+}catch(e){}}
+riser();
+const tick=setInterval(()=>{if(done)return;pct+=(88-pct)*.035;bar.style.width=pct+"%"},120);
+function finish(){if(done)return;done=true;clearInterval(tick);bar.style.width="100%";el.classList.add("hit");hit();
+  setTimeout(()=>{el.classList.add("out");setTimeout(()=>{el.remove();try{ac&&ac.close()}catch(e){}},1000)},1100)}
+function ready(){const wait=Math.max(0,2600-(Date.now()-t0));setTimeout(finish,wait)}
+window.__introReady=ready;
+setTimeout(ready,22000);
+document.addEventListener("DOMContentLoaded",()=>{
+  const chk=()=>document.querySelector("#shelves .shelf,#grid .c");
+  if(chk())return ready();
+  const mo=new MutationObserver(()=>{if(chk()){mo.disconnect();ready()}});
+  mo.observe(document.body,{subtree:true,childList:true});
+});
+})();
+</script>
+
 <header id="hdr">
   <div class="row"><h1>UHD <b>Stream</b></h1></div>
   <div class="tabs" id="tabs"></div>
@@ -847,7 +900,7 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
       <div class="set-row">
         <div class="set-row-text">
           <b>Adult Content Lock</b>
-          <small id="strictDesc">Warns before playing 18+ titles. XXX content is always hidden</small>
+          <small id="strictDesc">Warns before playing 18+ titles</small>
         </div>
         <button class="set-switch on" id="strictBtn" role="switch" aria-checked="true" aria-label="Adult Content Lock"></button>
       </div>
@@ -2495,7 +2548,7 @@ const strictLabel=()=>{
   const b=$("#strictBtn");
   b.classList.toggle("on",STRICT);
   b.setAttribute("aria-checked",STRICT?"true":"false");
-  $("#strictDesc").textContent=STRICT?"Warns before playing 18+ titles. XXX content is always hidden":"Off — no 18+ warnings. XXX content stays hidden";
+  $("#strictDesc").textContent=STRICT?"Warns before playing 18+ titles":"Off — no 18+ warnings. XXX content stays hidden";
 };
 $("#strictBtn").onclick=()=>{if(STRICT&&!askPin())return;if(STRICT&&!PIN&&!confirm("Turn OFF the adult-content lock? 18+ titles will play without a warning. Explicit XXX content stays hidden either way. Tip: set a Parental PIN first so only you can change this."))return;STRICT=!STRICT;try{localStorage.setItem("safe2",STRICT?"1":"0")}catch(e){}strictLabel();reset()};
 strictLabel();
