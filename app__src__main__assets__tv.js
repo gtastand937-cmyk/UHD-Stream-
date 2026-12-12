@@ -32,6 +32,43 @@ html.tv .cardbox{border-radius:18px}
 #tvPick .tvm{width:200px;height:150px;font-size:1.3rem;border-radius:24px}
 #tvPick .tvm:focus{outline:3px solid #e9c77b;transform:scale(1.07)}`;
 document.head.appendChild(st);
+
+const st2=document.createElement("style");
+st2.textContent=`
+html.tv #spotlight{display:none!important}
+html.tv header{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:28px!important;height:60px;padding:0 48px!important;position:sticky;top:0;background:#07070a!important;border-bottom:1px solid #ffffff12}
+html.tv header h1{font-size:1.15rem;margin:0;flex:none}
+html.tv header .row{flex:none}
+html.tv .tabs{flex:1;margin:0!important;gap:4px!important}
+html.tv .tab{padding:8px 16px!important;font-size:.85rem!important;border-radius:20px!important;border:0!important;box-shadow:none!important}
+html.tv .tab.on{background:#e9c77b!important;color:#16120a!important}
+html.tv #q{width:240px;flex:none;height:38px;font-size:.85rem;margin:0!important;border-radius:20px}
+html.tv main{padding-top:6px}
+html.tv #shelves [class*=head],html.tv #shelves h2,html.tv #shelves h3{font-size:1rem!important;margin:10px 48px 0!important;line-height:1.2}
+html.tv .shelf-track{padding:10px 48px 14px!important;gap:16px!important}
+html.tv .shelf-card{flex:0 0 138px!important;width:138px}
+html.tv #grid{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:20px 16px;padding:12px 48px 40px}
+html.tv .c .t{font-size:.72rem;padding:6px 4px}
+html.tv .c:focus{transform:scale(1.07)}
+html.tv #det .hero{inset:0 0 0 auto;width:40vw;height:100vh;opacity:.9}
+html.tv #det .hero::after{background:linear-gradient(90deg,#07070a,#07070a00 55%),linear-gradient(0deg,#07070a,#07070a00 40%)}
+html.tv #det .body{max-width:58%;padding:9vh 40px 48px 88px;margin:0}
+html.tv #det .body h2{font-size:2.1rem}
+html.tv #det .body>div[style*="display:flex"]{flex-wrap:wrap;gap:14px!important;margin:22px 0!important}
+html.tv #det .play{flex:0 0 auto!important;width:auto!important;min-width:160px;padding:14px 26px!important;border-radius:14px;font-size:1rem}
+html.tv #dlb::after{content:" Download"}
+html.tv #det .body p{font-size:.95rem;line-height:1.55;color:#cfc8b8}
+html.tv #det .sn,html.tv #det .ep{padding:10px 18px!important;font-size:.9rem!important;margin:0 10px 10px 0;border-radius:12px}
+html.tv #dlModal{background:#000e}
+html.tv #dlModal .dls{max-width:1040px;height:88vh;margin:6vh auto;border-radius:24px;border:1px solid #ffffff1a;background:#0c0c10;font-size:1rem}
+html.tv #dlModal .dls-head{padding:22px 32px}
+html.tv #dlModal .dls-scroll{padding:8px 32px 28px}
+html.tv #dlModal .dls-sec{margin-bottom:22px}
+html.tv #dlModal .dls-sh h4{font-size:.9rem;letter-spacing:.08em;text-transform:uppercase;color:#e9c77b}
+html.tv #dlModal button,html.tv #dlModal [tabindex]{min-height:52px;border-radius:14px;font-size:.95rem}
+html.tv #dlModal :focus{background:#e9c77b2e!important;transform:none}
+html.tv .dl-card{padding:16px 20px}`;
+document.head.appendChild(st2);
 let mode=localStorage.getItem(KEY);
 function apply(m){
   mode=m;localStorage.setItem(KEY,m);
