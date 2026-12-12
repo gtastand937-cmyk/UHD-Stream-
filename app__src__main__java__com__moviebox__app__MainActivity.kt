@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
         }
         try { com.moviebox.app.providers.ProviderHub.init(applicationContext) } catch (_: Throwable) {}
         web = WebView(this)
+        web.setBackgroundColor(android.graphics.Color.BLACK) // no white flash before the intro
         setContentView(web)
         web.settings.apply {
             javaScriptEnabled = true
@@ -64,6 +65,10 @@ class MainActivity : AppCompatActivity() {
         }
         web.webViewClient = WebViewClient()
         web.webChromeClient = object : WebChromeClient() {
+            // Removes the grey "play" placeholder WebView draws on a <video> before its first frame
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap? =
+                android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+
             override fun onShowFileChooser(
                 view: WebView?,
                 callback: android.webkit.ValueCallback<Array<android.net.Uri>>?,
