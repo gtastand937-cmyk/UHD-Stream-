@@ -1346,6 +1346,13 @@ async function openTrailer(tr){
     return;
   }
 
+  try{
+    const ys=await resolveYouTubeStream(tr.val);
+    if(ys&&ys.length&&window.Android&&Android.playNative){
+      Android.playNative(JSON.stringify({title:D.title+" · Trailer",baseTitle:D.title,path:"",movie:true,se:0,ep:0,epList:[],dubs:["Trailer"],dubVers:[],dub:0,startPos:0,base:cfg.base,sources:ys.map(x=>({url:x.url,type:x.type||stype({url:x.url}),q:x.q||720})),subs:[]}));
+      return;
+    }
+  }catch(e){}
   if(window.Android&&Android.playTrailer){
     Android.playTrailer(tr.val,D.title+" · Trailer");
     return;
@@ -1400,7 +1407,7 @@ function renderDet(it,m){
     <div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>
     <div style="display:flex;gap:10px;margin:14px 0 4px">
       <button class="play" id="pb" style="margin:0;flex:1">${unreleasedDate?"⏳ Not Released Yet":"▶ Play"}</button>
-      <button class="play" id="tb" style="margin:0;flex:1;background:#211c12;color:var(--ac2);border:1px solid var(--line)" ${trailer?"":"hidden"}>${unreleasedDate?"🎬 Play Trailer":"🎬 Watch Trailer"}</button>
+      <button class="play" id="tb" style="margin:0;flex:1;background:#211c12;color:var(--ac2);border:1px solid var(--line)" ${trailer?"":"disabled"}>${!trailer?"Trailer not available":unreleasedDate?"🎬 Play Trailer":"🎬 Watch Trailer"}</button>
       <button class="play" id="dlb" style="margin:0;flex:0 0 50px;padding:13px 0;background:#211c12;color:var(--ac2);border:1px solid var(--line)" title="Download" ${unreleasedDate?"hidden":""}>⬇</button>
     </div>
     <div id="pnote" style="font-size:12.5px;color:var(--ac2);margin:4px 0 8px">${unreleasedDate?"Not released yet ("+esc(unreleasedDate)+")":"Checking stream availability…"}</div>

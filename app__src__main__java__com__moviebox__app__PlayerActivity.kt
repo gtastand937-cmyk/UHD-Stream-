@@ -276,9 +276,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun barBtn(text: String, onClick: (Button) -> Unit) = Button(this).apply {
         setOnFocusChangeListener { v, has ->
-            v.scaleX = if (has) 1.15f else 1f
-            v.scaleY = v.scaleX
-            v.alpha = if (has || !tvMode) 1f else 0.7f
+            v.setBackgroundColor(if (has) 0x44E9C77B else Color.TRANSPARENT)
         }
         this.text = text
         setTextColor(GOLD_LIGHT)
@@ -297,12 +295,13 @@ class PlayerActivity : AppCompatActivity() {
         val p = playerView.player ?: return super.dispatchKeyEvent(event)
         val down = event.action == android.view.KeyEvent.ACTION_DOWN
         val first = down && event.repeatCount == 0
-        val hidden = !playerView.isControllerFullyVisible
+        val inBar = topBar.hasFocus()
         fun seek(ms: Long) {
             val end = if (p.duration > 0) p.duration else Long.MAX_VALUE
             p.seekTo((p.currentPosition + ms).coerceIn(0L, end))
+            playerView.showController()
         }
-        fun toggle() { if (p.isPlaying) p.pause() else p.play() }
+        fun toggle() { if (p.isPlaying) p.pause() else p.play(); playerView.showController() }
         when (event.keyCode) {
             android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> if (first) toggle()
             android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> if (first) p.play()
@@ -310,24 +309,37 @@ class PlayerActivity : AppCompatActivity() {
             android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (down) seek(30_000)
             android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> if (down) seek(-30_000)
             android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> if (first && hasNextEpisode()) nextEpisode()
-            android.view.KeyEvent.KEYCODE_DPAD_LEFT ->
-                if (tvMode && hidden) { if (down) seek(-10_000) } else return super.dispatchKeyEvent(event)
-            android.view.KeyEvent.KEYCODE_DPAD_RIGHT ->
-                if (tvMode && hidden) { if (down) seek(10_000) } else return super.dispatchKeyEvent(event)
-            android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
-            android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
-            android.view.KeyEvent.KEYCODE_MENU ->
-                if (tvMode && hidden) {
-                    if (first) {
-                        if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                            event.keyCode == android.view.KeyEvent.KEYCODE_ENTER) toggle()
-                        playerView.showController()
+            else -> {
+                if (!tvMode) return super.dispatchKeyEvent(event)
+                when (event.keyCode) {
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        if (inBar) return super.dispatchKeyEvent(event)
+                        if (down) seek(if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT) -10_000 else 10_000)
                     }
-                } else return super.dispatchKeyEvent(event)
-            android.view.KeyEvent.KEYCODE_BACK ->
-                if (tvMode && !hidden) { if (!down) playerView.hideController() }
-                else return super.dispatchKeyEvent(event)
-            else -> return super.dispatchKeyEvent(event)
+                    android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> {
+                        if (inBar) return super.dispatchKeyEvent(event)
+                        if (first) toggle()
+                    }
+                    android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                        if (first) {
+                            playerView.showController()
+                            topBar.visibility = View.VISIBLE
+                            if (!inBar) topBar.getChildAt(0)?.requestFocus()
+                        }
+                    }
+                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (first) {
+                            if (inBar) { topBar.clearFocus(); playerView.requestFocus() }
+                            playerView.showController()
+                        }
+                    }
+                    android.view.KeyEvent.KEYCODE_BACK -> {
+                        if (inBar) { if (!down) { topBar.clearFocus(); playerView.requestFocus() } }
+                        else return super.dispatchKeyEvent(event)
+                    }
+                    else -> return super.dispatchKeyEvent(event)
+                }
+            }
         }
         return true
     }

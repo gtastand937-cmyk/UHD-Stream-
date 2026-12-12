@@ -2,7 +2,7 @@
 const KEY="ui_mode",q=s=>document.querySelector(s);
 const st=document.createElement("style");
 st.textContent=`
-html.tv{font-size:18px;scroll-behavior:smooth;--g:#e9c77b;--rail:92px}
+html.tv{font-size:18px;scroll-behavior:smooth;--g:#e9c77b;--rail:64px}
 html.tv body{padding:0 0 0 var(--rail);background:#07070a!important}
 html.tv *{backdrop-filter:none!important}
 html.tv #bnav{position:fixed;inset:0 auto 0 0;width:var(--rail);height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0 10px;transform:none;margin:0;border:0;border-radius:0;background:linear-gradient(90deg,#000 55%,#000c)!important}
@@ -18,8 +18,7 @@ html.tv .shelf-card{flex:0 0 178px!important;width:178px}
 html.tv #grid{grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:26px 22px;padding:20px 48px 48px;max-width:none}
 html.tv .c{animation:none!important;border:0!important;border-radius:14px!important;transition:transform .18s,box-shadow .18s;scroll-margin:130px 48px}
 html.tv :focus{outline:3px solid var(--g)!important;outline-offset:3px;box-shadow:0 0 0 7px #e9c77b26,0 14px 34px #000c!important}
-html.tv .c:focus{transform:scale(1.09);position:relative;z-index:3}
-html.tv button:focus{transform:scale(1.05)}
+html.tv .c:focus{position:relative;z-index:3}
 html.tv #det .hero{position:fixed;inset:0;height:100vh;z-index:0}
 html.tv #det .hero::after{background:linear-gradient(90deg,#07070a 22%,#07070ad9 48%,#07070a33),linear-gradient(transparent 55%,#07070a)}
 html.tv #det .body{margin:0;max-width:66%;padding:11vh 48px 60px 76px}
@@ -30,7 +29,7 @@ html.tv .cardbox{border-radius:18px}
 #tvPick{position:fixed;inset:0;z-index:100000;background:radial-gradient(circle at 50% 0,#2a2113,#07070a 65%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center}
 .tvm{font-size:1.1rem;padding:16px 28px;margin:6px;border-radius:16px;border:2px solid #ffffff1f;background:#15131a;color:#fff}
 #tvPick .tvm{width:200px;height:150px;font-size:1.3rem;border-radius:24px}
-#tvPick .tvm:focus{outline:3px solid #e9c77b;transform:scale(1.07)}`;
+#tvPick .tvm:focus{outline:3px solid #e9c77b}`;
 document.head.appendChild(st);
 
 const st2=document.createElement("style");
@@ -49,7 +48,6 @@ html.tv .shelf-track{padding:10px 48px 14px!important;gap:16px!important}
 html.tv .shelf-card{flex:0 0 138px!important;width:138px}
 html.tv #grid{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:20px 16px;padding:12px 48px 40px}
 html.tv .c .t{font-size:.72rem;padding:6px 4px}
-html.tv .c:focus{transform:scale(1.07)}
 html.tv #det .hero{inset:0 0 0 auto;width:40vw;height:100vh;opacity:.9}
 html.tv #det .hero::after{background:linear-gradient(90deg,#07070a,#07070a00 55%),linear-gradient(0deg,#07070a,#07070a00 40%)}
 html.tv #det .body{max-width:58%;padding:9vh 40px 48px 88px;margin:0}
@@ -67,8 +65,88 @@ html.tv #dlModal .dls-sec{margin-bottom:22px}
 html.tv #dlModal .dls-sh h4{font-size:.9rem;letter-spacing:.08em;text-transform:uppercase;color:#e9c77b}
 html.tv #dlModal button,html.tv #dlModal [tabindex]{min-height:52px;border-radius:14px;font-size:.95rem}
 html.tv #dlModal :focus{background:#e9c77b2e!important;transform:none}
-html.tv .dl-card{padding:16px 20px}`;
+html.tv .dl-card{padding:16px 20px}
+@media (max-height:560px){
+html.tv{font-size:15px}
+html.tv header{height:46px}
+html.tv #dlModal{background:#000}
+html.tv #dlModal .dls{max-width:none;width:100%;height:100%;margin:0;border-radius:0;border:0}
+html.tv #dlModal .dls-head{padding:8px 24px}
+html.tv #dlModal .dls-scroll{padding:4px 24px 8px;flex:1 1 auto;min-height:0}
+html.tv #dlModal .dls-sec{margin-bottom:10px}
+html.tv #dlModal button,html.tv #dlModal [tabindex]{min-height:38px}
+html.tv #dlModal .dls-foot{display:flex;align-items:center;gap:16px;padding:8px 24px;flex:none}
+html.tv #dlModal .dls-sum{flex:1;font-size:.8rem}
+html.tv #dlGo{flex:0 0 220px;min-height:40px;padding:0 16px}
+html.tv #det .body{padding:5vh 24px 32px 64px}
+html.tv #det .body h2{font-size:1.6rem}
+html.tv #det .body>div[style*="display:flex"]{flex-wrap:nowrap;gap:10px!important;margin:12px 0!important}
+html.tv #det .play{min-width:0;padding:10px 16px!important;font-size:.85rem}
+html.tv #det .hero{width:34vw}
+}`;
+
 document.head.appendChild(st2);
+
+const st3=document.createElement("style");
+st3.textContent=`
+html.tv #bnav{gap:6px;padding:0;align-items:center;background:#050507!important;border-right:1px solid #ffffff10!important}
+html.tv .nb{width:44px!important;height:44px;padding:0!important;border-radius:12px;display:grid;place-items:center;color:#8d8778}
+html.tv .nb span{display:none}
+html.tv .nb i{display:grid;place-items:center;font-style:normal}
+html.tv .nb svg,.tvlogo svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html.tv .nb.on{color:#e9c77b;background:#e9c77b18}
+.tvlogo{display:none}
+html.tv .tvlogo{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#f3dfa9,#a9792f);margin-bottom:18px;color:#16120a}
+html.tv .tvlogo svg{stroke:none;fill:#16120a;width:18px;height:18px}
+.tvback{display:none}
+html.tv .tvback{display:inline-flex;align-items:center;gap:8px;margin:14px 0 4px;height:38px;padding:0 18px;border-radius:20px;border:1px solid #ffffff24;background:#ffffff0a;color:#fff;font-size:.85rem}
+html.tv .back{width:auto!important;height:38px!important;padding:0 18px!important;border-radius:20px!important;font-size:.85rem!important;top:12px!important;left:80px!important}
+html.tv .back::after{content:" Back"}
+html.tv header{padding-left:32px!important}
+html.tv #det .body{padding-top:9vh}
+#tvSel{position:fixed;inset:0;z-index:100001;background:#000d;display:flex;align-items:center;justify-content:center}
+#tvSel div{background:#101015;border:1px solid #ffffff1a;border-radius:20px;padding:16px;min-width:300px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#tvSel h4{margin:0 6px 6px;color:#e9c77b;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+#tvSel button{height:46px;border-radius:12px;border:1px solid #ffffff14;background:#17171e;color:#fff;font-size:.95rem;text-align:left;padding:0 18px}
+#tvSel button.on{background:#e9c77b;color:#16120a;font-weight:700}
+html.tv #dlModal .dls{max-width:none;width:100%;height:100%;margin:0;border:0;border-radius:0;background:#07070a}
+html.tv #dlModal .dls-head{display:flex;align-items:center;gap:18px;padding:10px 32px;border-bottom:1px solid #ffffff12}
+html.tv #dlCancelX{font-size:0!important;width:auto!important;height:38px;min-height:0!important;padding:0 18px;border-radius:20px!important;border:1px solid #ffffff24;background:#ffffff0a;color:#fff;order:-1}
+html.tv #dlCancelX::after{content:"← Back";font-size:.85rem}
+html.tv #dlModal .dls-scroll{display:grid;grid-template-columns:1fr 1.5fr 1fr;grid-template-rows:auto 1fr 1fr;gap:14px;padding:14px 32px;overflow:hidden;flex:1 1 auto;min-height:0}
+html.tv #dlScopeWrap{grid-column:1/-1;grid-row:1}
+html.tv #dlModal .dls-sec{margin:0;padding:12px 14px;overflow:auto;background:#101015;border:1px solid #ffffff0f;border-radius:16px;min-height:0}
+html.tv #dlModal .dls-sec:nth-of-type(1){grid-column:1;grid-row:2/4}
+html.tv #dlModal .dls-sec:nth-of-type(2){grid-column:2;grid-row:2/4}
+html.tv #dlModal .dls-sec:nth-of-type(3){grid-column:3;grid-row:2}
+html.tv #dlModal .dls-sec:nth-of-type(4){grid-column:3;grid-row:3}
+html.tv #dlModal .dls-foot{display:flex;align-items:center;gap:16px;padding:10px 32px;border-top:1px solid #ffffff12;flex:none}
+html.tv #dlModal .dls-sum{flex:1;font-size:.8rem;color:#b9b2a0}
+html.tv #dlGo{flex:0 0 240px;min-height:42px;padding:0 16px;border-radius:12px}
+html.tv #dlModal :focus{background:#e9c77b26!important;transform:none!important}`;
+document.head.appendChild(st3);
+const ICON={home:'<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',live:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',downloads:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
+document.querySelectorAll("#bnav .nb").forEach(b=>{const i=b.querySelector("i");if(i)i.innerHTML='<svg viewBox="0 0 24 24">'+(ICON[b.dataset.nav]||"")+'</svg>';b.title=b.dataset.nav});
+const lg=document.createElement("div");lg.className="tvlogo";lg.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
+q("#bnav").prepend(lg);
+document.querySelectorAll(".page-panel").forEach(p=>{const b=document.createElement("button");b.className="tvback";b.textContent="← Back";b.onclick=()=>switchNav("home");p.prepend(b)});
+const EM=/^[\p{Extended_Pictographic}\uFE0F\u200d\s]+/u;let raf=0;
+function clean(){raf=0;document.querySelectorAll("button,.tab,.spot-cta,.sn").forEach(b=>{if(b.children.length||!EM.test(b.textContent))return;const t=b.textContent.replace(EM,"");if(t)b.textContent=t})}
+new MutationObserver(()=>{if(mode==="tv"&&!raf)raf=requestAnimationFrame(clean)}).observe(document.body,{subtree:true,childList:true,characterData:true});
+function openSel(sel){
+  if(q("#tvSel"))return;
+  const o=document.createElement("div");o.id="tvSel";
+  const box=document.createElement("div");box.innerHTML="<h4>"+(sel.getAttribute("aria-label")||"Choose")+"</h4>";
+  [...sel.options].forEach(op=>{const b=document.createElement("button");b.textContent=op.text;if(op.value===sel.value)b.className="on";
+    b.onclick=()=>{sel.value=op.value;sel.dispatchEvent(new Event("input",{bubbles:true}));sel.dispatchEvent(new Event("change",{bubbles:true}));o.remove();focus(sel)};box.appendChild(b)});
+  const c=document.createElement("button");c.textContent="Cancel";c.onclick=()=>{o.remove();focus(sel)};box.appendChild(c);
+  o.appendChild(box);document.body.appendChild(o);focus(box.querySelector(".on")||box.querySelector("button"));
+}
+let selT=0;
+const selHit=e=>{if(mode!=="tv"||!e.target.closest)return;const sel=e.target.closest("select");if(!sel)return;e.preventDefault();e.stopPropagation();
+  if(e.type==="click"||e.type==="touchend"){if(Date.now()-selT<400)return;selT=Date.now();openSel(sel)}};
+["mousedown","touchstart","click","touchend"].forEach(t=>document.addEventListener(t,selHit,{capture:true,passive:false}));
+document.addEventListener("keydown",e=>{if((e.key==="Escape"||e.key==="Backspace")&&q("#tvSel")&&!e.target.matches("input"))q("#tvSel button:last-child").click()},true);
 let mode=localStorage.getItem(KEY);
 function apply(m){
   mode=m;localStorage.setItem(KEY,m);
@@ -90,7 +168,7 @@ if(mode)apply(mode);else{
 }
 const shown=el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.visibility!=="hidden"&&s.pointerEvents!=="none"};
 function scope(){
-  for(const s of ["#tvPick","#uhdConfirm","#dlModal","#pl","#set","#det"]){
+  for(const s of ["#tvSel","#tvPick","#uhdConfirm","#dlModal","#pl","#set","#det"]){
     const el=q(s);if(el&&shown(el)&&(!["#pl","#set","#det"].includes(s)||el.classList.contains("open")))return el;
   }
   return document.body;
