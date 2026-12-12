@@ -1252,7 +1252,7 @@ if($("#vegaRefresh"))$("#vegaRefresh").onclick=async()=>{
   catch(e){if(msg)msg.textContent="Refresh failed: "+(e.message||e)}
   btn.disabled=false;
 };
-if(window.VegaHub){VegaHub.init().then(renderVegaSettings).catch(()=>{})}reset();
+if(window.VegaHub){renderVegaSettings();window.addEventListener("vega:manifest",renderVegaSettings);VegaHub.init().then(renderVegaSettings).catch(()=>{})}else{const m=$("#vegaMetaMsg");if(m)m.textContent="vega.js not loaded — check app/src/main/assets/vega.js"}reset();
   });
 }
 renderProviderSettings();
