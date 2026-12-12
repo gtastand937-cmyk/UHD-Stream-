@@ -11,6 +11,8 @@ import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -268,8 +270,8 @@ class MainActivity : AppCompatActivity() {
                         rb.header(k, v)
                     }
                     if (verb != "GET" && verb != "HEAD") {
-                        val mediaType = okhttp3.MediaType.parse(contentType)
-                        val reqBody = okhttp3.RequestBody.create(mediaType, bodyStr)
+                        val mediaType = contentType.toMediaTypeOrNull()
+                        val reqBody = bodyStr.toRequestBody(mediaType)
                         rb.method(verb, reqBody)
                     } else {
                         rb.method(verb, null)
