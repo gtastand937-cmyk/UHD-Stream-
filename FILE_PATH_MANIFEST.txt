@@ -50,3 +50,4 @@ reference/provider-reference__movieBoxWeb__utils.ts  <-  provider-reference__mov
 MOVIEBOX_WEB_INTEGRATION_NOTES.txt  <-  MOVIEBOX_WEB_INTEGRATION_NOTES.txt
 
 app/src/main/assets/tv.js  <-  app__src__main__assets__tv.js
+app/src/main/assets/intro.mp4  <-  app__src__main__assets__intro.mp4

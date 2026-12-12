@@ -795,60 +795,32 @@ body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <style>
-#intro{position:fixed;inset:0;z-index:2000000;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity .6s}
+#intro{position:fixed;inset:0;z-index:2000000;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
 #intro.out{opacity:0;pointer-events:none}
-#intro .aura{position:absolute;width:150vmax;height:150vmax;max-width:none;border-radius:50%;background:radial-gradient(circle,#e9c77b55,#e9c77b14 45%,transparent 70%);opacity:0;animation:aura 3s .2s ease-out forwards}
-#intro .beam{position:absolute;top:-10%;bottom:-10%;width:3px;background:linear-gradient(transparent,#f3dfa9,transparent);opacity:0;filter:blur(1px);box-shadow:0 0 24px 6px #e9c77b88}
-#intro .b1{left:50%;animation:beam 1.8s .35s cubic-bezier(.2,.7,.2,1) forwards;--x:-26vmin}
-#intro .b2{left:50%;animation:beam 1.8s .45s cubic-bezier(.2,.7,.2,1) forwards;--x:26vmin}
-#intro .logo{position:relative;font:900 min(30vw,60vmin)/1 system-ui,Roboto,sans-serif;letter-spacing:.06em;text-indent:.06em;background:linear-gradient(100deg,#8f682b 20%,#f3dfa9 40%,#fff 50%,#f3dfa9 60%,#8f682b 80%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;animation:logo 3.2s .3s cubic-bezier(.2,.6,.2,1) forwards,shine 2.2s .6s ease-in-out forwards;filter:drop-shadow(0 0 28px #e9c77b88)}
-#intro .sub{position:absolute;top:calc(50% + 24vmin);font:700 clamp(14px,4.2vmin,40px) system-ui,Roboto,sans-serif;letter-spacing:.8em;text-indent:.8em;color:#cdbb8c;opacity:0;animation:fade 1.4s 1.5s forwards}
-#iline{position:absolute;bottom:9vh;width:min(70vw,720px);height:3px;background:#ffffff12;border-radius:2px;opacity:0;animation:fade 1s 1.2s forwards}
-#iline i{position:absolute;left:0;top:0;height:100%;width:0;background:linear-gradient(90deg,transparent,#e9c77b,#fff);box-shadow:0 0 10px 1px #e9c77bcc,0 0 30px 4px #e9c77b66;transition:width .5s ease-out}
-#intro.go .logo{animation:zoom .9s cubic-bezier(.6,0,.9,.4) forwards}
-#intro.go .sub,#intro.go #iline{opacity:0;transition:opacity .3s;animation:none}
-@keyframes logo{0%{opacity:0;transform:scale(.8);filter:blur(14px)}25%{opacity:1;filter:blur(0)}100%{opacity:1;transform:scale(1.12)}}
-@keyframes shine{from{background-position:120% 0}to{background-position:-30% 0}}
-@keyframes aura{0%{opacity:0;transform:scale(.4)}60%{opacity:1}100%{opacity:.7;transform:scale(1)}}
-@keyframes beam{0%{opacity:0;transform:translateX(0) scaleY(.2)}30%{opacity:1}100%{opacity:0;transform:translateX(var(--x)) scaleY(1)}}
-#intro::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,#000 100%);pointer-events:none}
-@keyframes fade{to{opacity:1}}
-@keyframes zoom{to{transform:scale(7);opacity:0;filter:blur(8px)}}
+#intro video{width:100%;height:100%;object-fit:cover;background:#000;transform:translateZ(0);transition:transform .8s cubic-bezier(.6,0,.9,.4),opacity .8s}
+#intro.go video{transform:scale(5);opacity:0}
+#iline{position:absolute;bottom:8vh;width:min(70vw,720px);height:3px;background:#ffffff14;border-radius:3px;opacity:0;transition:opacity .6s}
+#iline.on{opacity:1}
+#iline i{position:absolute;left:0;top:0;height:100%;width:0;background:linear-gradient(90deg,transparent,#e9c77b,#fff);box-shadow:0 0 10px 1px #e9c77bcc,0 0 28px 4px #e9c77b66;transition:width .6s ease-out}
+#intro.go #iline{opacity:0}
 </style>
-<div id="intro"><div class="aura"></div><div id="bms"></div><div class="logo">UHD</div><div class="sub">STREAM</div><div id="iline"><i></i></div></div>
+<div id="intro"><video id="introV" src="intro.mp4" autoplay playsinline preload="auto"></video><div id="iline"><i></i></div></div>
 <script>
 (function(){
-const el=document.getElementById("intro"),bar=el.querySelector("i");let ac,done=false,pct=0,t0=Date.now();
-function sound(){try{
-  ac=new (window.AudioContext||window.webkitAudioContext)();
-  const go=()=>{if(ac.state==="suspended")ac.resume()};go();
-  ["touchstart","click","keydown"].forEach(e=>document.addEventListener(e,go,{once:true,capture:true}));
-  const t=ac.currentTime,cp=ac.createDynamicsCompressor(),m=ac.createGain();
-  m.gain.setValueAtTime(0,t);m.gain.linearRampToValueAtTime(.9,t+.05);m.gain.setValueAtTime(.9,t+2.3);m.gain.exponentialRampToValueAtTime(.001,t+3.6);
-  m.connect(cp);cp.connect(ac.destination);
-  const lp=ac.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1400;lp.connect(m);
-  function boom(at,f,len,vol){
-    [1,2,3].forEach((h,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=i?"triangle":"sine";o.frequency.setValueAtTime(f*h*1.8,t+at);o.frequency.exponentialRampToValueAtTime(f*h,t+at+.2);
-      g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(vol/(i+1),t+at+.02);g.gain.exponentialRampToValueAtTime(.001,t+at+len);o.connect(g);g.connect(lp);o.start(t+at);o.stop(t+at+len+.1)});
-    const nb=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
-    const n=ac.createBufferSource(),ng=ac.createGain(),nf=ac.createBiquadFilter();n.buffer=nb;nf.type="lowpass";nf.frequency.value=900;ng.gain.value=vol*.5;n.connect(nf);nf.connect(ng);ng.connect(m);n.start(t+at)}
-  boom(.35,90,1.0,.7);boom(1.05,70,2.3,1);
-  [165,207.7,247,330].forEach(f=>{const o=ac.createOscillator(),g=ac.createGain();o.type="sawtooth";o.frequency.value=f;
-    g.gain.setValueAtTime(0,t+1.05);g.gain.linearRampToValueAtTime(.09,t+1.15);g.gain.exponentialRampToValueAtTime(.001,t+3.2);o.connect(g);g.connect(lp);o.start(t+1.05);o.stop(t+3.3)});
-}catch(e){}}
-sound();
-(function(){const w=document.getElementById("bms");for(let i=0;i<28;i++){const b=document.createElement("div");b.className="beam";const d=(i%2?1:-1);
-  b.style.cssText="left:"+(50+(Math.random()-.5)*16)+"%;--x:"+(d*(8+Math.random()*52))+"vw;animation:beam "+(1.4+Math.random()*1.4)+"s "+(.3+Math.random()*.9)+"s cubic-bezier(.2,.7,.2,1) forwards;width:"+(1+Math.random()*3)+"px;"+(i%5==0?"background:linear-gradient(transparent,#fff,transparent)":"");
-  w.appendChild(b)}})();
-const tick=setInterval(()=>{if(done)return;pct+=(90-pct)*.04;bar.style.width=pct+"%"},120);
+const el=document.getElementById("intro"),v=document.getElementById("introV"),ln=document.getElementById("iline"),bar=ln.querySelector("i");
+let ended=false,ready=false,done=false,pct=0;
+const tick=setInterval(()=>{if(done)return;pct+=(90-pct)*.05;bar.style.width=pct+"%"},150);
 function finish(){if(done)return;done=true;clearInterval(tick);bar.style.width="100%";el.classList.add("go");
-  setTimeout(()=>{el.classList.add("out");setTimeout(()=>{el.remove();try{ac&&ac.close()}catch(e){}},700)},700)}
-function ready(){setTimeout(finish,Math.max(0,3300-(Date.now()-t0)))}
-setTimeout(ready,22000);
+  setTimeout(()=>{el.classList.add("out");setTimeout(()=>el.remove(),600)},700)}
+function check(){if(ended&&ready)finish()}
+v.onended=()=>{ended=true;ln.classList.add("on");check()};
+v.onerror=()=>{ended=true;ln.classList.add("on");check()};
+const p=v.play&&v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{ended=true;check()})});
+setTimeout(()=>{ended=true;ready=true;check()},25000);
 document.addEventListener("DOMContentLoaded",()=>{
   const chk=()=>document.querySelector("#shelves .shelf,#grid .c");
-  if(chk())return ready();
-  const mo=new MutationObserver(()=>{if(chk()){mo.disconnect();ready()}});
+  if(chk()){ready=true;return check()}
+  const mo=new MutationObserver(()=>{if(chk()){mo.disconnect();ready=true;check()}});
   mo.observe(document.body,{subtree:true,childList:true});
 });
 })();
