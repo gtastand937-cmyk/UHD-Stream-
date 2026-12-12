@@ -1291,6 +1291,40 @@ document.addEventListener("click",e=>{
 });
 $("#grid").onclick=e=>{const c=e.target.closest(".c");if(c)openDet(items[c.dataset.i])};
 
+// ---- Full title info (seasons, episodes, trailers, cast) from Cinemeta ----
+// Provider catalogue cards only carry a title/poster, so the detail page looks the title up here.
+const CINE="https://v3-cinemeta.strem.io";
+async function cinemetaFor(it){
+  const type=it.type==="series"?"series":"movie";
+  let id=[it.imdb_id,it.id].map(String).find(x=>/^tt\d+$/.test(x))||"";
+  if(!id){
+    const t=String(it.title||"").replace(/\s*\[.*?\]\s*$/,"").trim();
+    if(!t)return null;
+    const j=JSON.parse(await getFast(`${CINE}/catalog/${type}/top/search=${encodeURIComponent(t)}.json`,5000));
+    const want=nrm(t),y=String(it.releaseInfo||"").slice(0,4);
+    let best=null,bs=0;
+    for(const x of (j.metas||[])){
+      if(nrm(x.name)!==want)continue;           // exact title only, so we never show another show's episodes
+      let sc=4;const xy=String(x.releaseInfo||x.year||"").slice(0,4);
+      if(y&&xy){if(xy===y)sc+=3;else if(Math.abs(+xy-+y)<=1)sc+=1;else sc-=3}
+      if(sc>bs){bs=sc;best=x}
+    }
+    if(!best)return null;
+    id=best.id;
+  }
+  const j=JSON.parse(await getFast(`${CINE}/meta/${type}/${id}.json`,6000));
+  return j&&j.meta||null;
+}
+function mergeMeta(m,c){
+  for(const k of ["videos","trailers","trailerStreams","cast","imdbRating","country","released","runtime"])
+    if(c[k]!=null&&c[k]!==""&&!(Array.isArray(c[k])&&!c[k].length))m[k]=c[k];
+  m.imdb_id=c.imdb_id||c.id||m.imdb_id;
+  if(!m.description&&c.description)m.description=c.description;
+  if((!m.genres||!m.genres.length)&&c.genres)m.genres=c.genres;
+  if(!m.releaseInfo&&c.releaseInfo)m.releaseInfo=c.releaseInfo;
+  if(c.background)m.background=c.background;
+}
+
 // ---- Provider-native detail view (Castle) ----
 async function openDet(it){
   $("#det").classList.add("open");history.pushState({d:1},"");
@@ -1300,6 +1334,7 @@ async function openDet(it){
   try{
     let m=null;
     m={id:it.id,type:it.type,name:it.title,poster:it.image,background:it.background,genres:it.genres||[],description:it.description||"",releaseInfo:it.releaseInfo||"",videos:[]};
+    try{const cm=await cinemetaFor(it);if(cm)mergeMeta(m,cm)}catch(e){}
     if(!m||!m.name)throw new Error("No detail data found");
     if(!isAllowedTitle({...m,title:m.name||it.title},true)){
       $("#det").classList.remove("open");
@@ -1402,7 +1437,7 @@ async function openTrailer(tr){
     setSrc(0);
     return;
   }
-  location.href="https://www.youtube.com/watch?v="+encodeURIComponent(tr.val);
+  const pn=$("#pnote");if(pn)pn.textContent="Trailer couldn't be loaded right now.";
 }
 
 function renderDet(it,m){
@@ -1425,6 +1460,8 @@ function renderDet(it,m){
       return {n,eps:clean};
     });
 
+  // No episode list found online: still let the user pick and try episodes of a series
+  if(!seasons.length&&(m.type||it.type)==="series")seasons.push({n:1,eps:Array.from({length:16},(_,i)=>({episode:i+1,title:""}))});
   const cleanTitle=(m.name||it.title).replace(/\s*\[.*?\]\s*$/,"");
   const origTitle=String(m.originalTitle||m.original_title||m.originalName||m.original_name||"").trim();
   const rawAlts=[cleanTitle,origTitle,...(Array.isArray(m.altTitles)?m.altTitles:[]),...(Array.isArray(it.altTitles)?it.altTitles:[]),...(Array.isArray(m.aliases)?m.aliases:[]),...(Array.isArray(m.akas)?m.akas:[])];
