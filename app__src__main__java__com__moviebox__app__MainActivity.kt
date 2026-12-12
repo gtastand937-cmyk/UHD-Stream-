@@ -229,7 +229,24 @@ class MainActivity : AppCompatActivity() {
         }
 
 
-        // Extended native HTTP for Vega provider runtime: returns status, base64 body, response headers JSON, and final URL.
+        private val vegaOkHttp by lazy {
+            okhttp3.OkHttpClient.Builder()
+                .dns(com.moviebox.app.providers.AppDohDns)
+                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .build()
+        }
+
+        private val vegaOkHttpNoRedirect by lazy {
+            vegaOkHttp.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+        }
+
+        // Extended native HTTP for Vega provider runtime using OkHttp + AppDohDns (bypasses ISP DNS blocks).
         @JavascriptInterface
         fun httpRequestEx(id: Int, method: String, url: String, headersJson: String, bodyStr: String, followRedirects: Boolean) {
             thread {
@@ -239,28 +256,33 @@ class MainActivity : AppCompatActivity() {
                 var finalUrl = url
                 try {
                     val verb = method.uppercase()
-                    val c = URL(url).openConnection() as HttpURLConnection
-                    c.requestMethod = verb
-                    c.connectTimeout = 15000
-                    c.readTimeout = 20000
-                    c.instanceFollowRedirects = followRedirects
-                    c.setRequestProperty("User-Agent", UA)
-                    c.setRequestProperty("Accept", "text/html,application/json,*/*")
-                    val h = JSONObject(headersJson)
-                    h.keys().forEach { k -> c.setRequestProperty(k, h.optString(k)) }
-                    if (bodyStr.isNotEmpty() && verb != "GET" && verb != "HEAD") {
-                        c.doOutput = true
-                        c.outputStream.use { os -> os.write(bodyStr.toByteArray(Charsets.UTF_8)) }
+                    val rb = okhttp3.Request.Builder().url(url)
+                        .header("User-Agent", UA)
+                        .header("Accept", "text/html,application/json,*/*")
+                    val h = JSONObject(if (headersJson.isBlank()) "{}" else headersJson)
+                    var contentType = "application/json; charset=utf-8"
+                    h.keys().forEach { k ->
+                        val v = h.optString(k)
+                        if (k.equals("accept-encoding", ignoreCase = true)) return@forEach
+                        if (k.equals("content-type", ignoreCase = true) && v.isNotBlank()) contentType = v
+                        rb.header(k, v)
                     }
-                    status = c.responseCode
-                    finalUrl = c.url?.toString() ?: url
-                    c.headerFields?.forEach { (k, vals) ->
-                        if (k != null && vals != null && vals.isNotEmpty()) {
-                            respHeaders.put(k.lowercase(), vals.joinToString(", "))
+                    if (verb != "GET" && verb != "HEAD") {
+                        val mediaType = okhttp3.MediaType.parse(contentType)
+                        val reqBody = okhttp3.RequestBody.create(mediaType, bodyStr)
+                        rb.method(verb, reqBody)
+                    } else {
+                        rb.method(verb, null)
+                    }
+                    val client = if (followRedirects) vegaOkHttp else vegaOkHttpNoRedirect
+                    client.newCall(rb.build()).execute().use { r ->
+                        status = r.code
+                        finalUrl = r.request.url.toString()
+                        for (name in r.headers.names()) {
+                            respHeaders.put(name.lowercase(), r.headers.values(name).joinToString(", "))
                         }
+                        body = readCapped(r.body?.byteStream())
                     }
-                    val stream = if (status in 200..299) c.inputStream else c.errorStream
-                    body = readCapped(stream)
                 } catch (e: Exception) {
                     status = 0
                     body = (e.message ?: "Network error").toByteArray(Charsets.UTF_8)

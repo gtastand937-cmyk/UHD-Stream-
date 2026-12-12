@@ -938,11 +938,64 @@
     extractors
   };
 
+  // ---- Buffer & CORS-free fetch polyfills for Vega provider modules ----
+  const BufferPoly = {
+    isBuffer: (b) => b instanceof Uint8Array,
+    from(input, enc) {
+      let bytes;
+      if (input instanceof Uint8Array) bytes = input;
+      else if (Array.isArray(input)) bytes = new Uint8Array(input);
+      else if (enc === "base64") bytes = b64ToBytes(String(input || ""));
+      else if (enc === "hex") {
+        const clean = String(input || "").replace(/\s+/g, "");
+        bytes = new Uint8Array(clean.length >>> 1);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.substr(i * 2, 2), 16) || 0;
+      } else {
+        bytes = new TextEncoder().encode(String(input || ""));
+      }
+      bytes.toString = function (outEnc) {
+        if (outEnc === "base64") {
+          let bin = "";
+          for (let i = 0; i < this.length; i++) bin += String.fromCharCode(this[i]);
+          return btoa(bin);
+        }
+        if (outEnc === "hex") {
+          let s = "";
+          for (let i = 0; i < this.length; i++) s += this[i].toString(16).padStart(2, "0");
+          return s;
+        }
+        return decodeUtf8(this);
+      };
+      return bytes;
+    }
+  };
+  const ProcessPoly = { env: {} };
+
+  async function vegaFetch(input, init) {
+    const url = typeof input === "string" ? input : (input && input.url ? input.url : String(input));
+    if (!/^https?:/i.test(url)) return global.fetch(input, init);
+    const opts = init || {};
+    const method = (opts.method || "GET").toUpperCase();
+    const hdrs = Object.assign({}, commonHeaders, opts.headers || {});
+    const res = await vegaHttp(method, url, hdrs, opts.body || "", opts.redirect !== "manual", 20000);
+    return {
+      ok: res.status >= 200 && res.status < 300,
+      status: res.status,
+      url: res.finalUrl || url,
+      headers: {
+        get: (k) => (res.headers && res.headers[String(k || "").toLowerCase()]) || null
+      },
+      text: async () => res.text,
+      json: async () => JSON.parse(res.text),
+      arrayBuffer: async () => res.bytes.buffer
+    };
+  }
+
   // ---- CommonJS module loader for dist/<provider>/<module>.js ----
   const MOD_CACHE = new Map();
   const MOD_INFLIGHT = new Map();
 
-  function fakeRequire(id) {
+  function builtinRequire(id) {
     if (id === "axios") return axios;
     if (id === "cheerio") return cheerio;
     if (id === "crypto-js" || id === "crypto") return CryptoJS;
@@ -964,31 +1017,73 @@
     if (/gdflix/i.test(id)) return { gdFlixExtracter };
     if (/gofile/i.test(id)) return { gofileExtracter };
     if (/supervideo/i.test(id)) return { superVideoExtractor };
-    return {};
+    return null;
   }
 
-  async function loadModule(providerValue, modName) {
-    const key = providerValue + "/" + modName;
-    if (MOD_CACHE.has(key)) return MOD_CACHE.get(key);
-    if (MOD_INFLIGHT.has(key)) return MOD_INFLIGHT.get(key);
+  function resolveRelPath(baseRel, reqId) {
+    const parts = baseRel.split("/").slice(0, -1);
+    for (const seg of reqId.split("/")) {
+      if (!seg || seg === ".") continue;
+      if (seg === "..") parts.pop();
+      else parts.push(seg);
+    }
+    let p = parts.join("/");
+    if (!p.endsWith(".js")) p += ".js";
+    return p;
+  }
+
+  async function loadModuleByPath(relPath, visited) {
+    if (MOD_CACHE.has(relPath)) return MOD_CACHE.get(relPath);
+    if (visited && visited.has(relPath)) return {};
+    const nextVisited = new Set(visited || []);
+    nextVisited.add(relPath);
+
+    if (MOD_INFLIGHT.has(relPath)) return MOD_INFLIGHT.get(relPath);
     const p = (async () => {
-      const url = `${DIST_BASE}${encodeURIComponent(providerValue)}/${modName}.js`;
+      const url = DIST_BASE + relPath;
       const res = await vegaHttp("GET", url, commonHeaders, "", true, 15000);
       if (res.status < 200 || res.status >= 300 || !res.text) {
-        throw new Error(`Module ${key} unavailable (HTTP ${res.status})`);
+        throw new Error(`Module ${relPath} unavailable (HTTP ${res.status})`);
       }
+      const code = res.text;
+      // Pre-load relative require(...) dependencies asynchronously before synchronous execution
+      const localDeps = {};
+      const reqMatches = [...code.matchAll(/require\s*\(\s*['"]([^'"]+)['"]\s*\)/g)];
+      for (const m of reqMatches) {
+        const depId = m[1];
+        if (depId.startsWith(".")) {
+          const depPath = resolveRelPath(relPath, depId);
+          try {
+            localDeps[depId] = await loadModuleByPath(depPath, nextVisited);
+          } catch (_) {
+            localDeps[depId] = builtinRequire(depId) || {};
+          }
+        }
+      }
+
+      const modRequire = (id) => {
+        if (id in localDeps) return localDeps[id];
+        const b = builtinRequire(id);
+        return b !== null ? b : {};
+      };
+
       const mod = { exports: {} };
-      const fn = new Function("exports", "require", "module", "__filename", "__dirname", res.text);
-      fn(mod.exports, fakeRequire, mod, url, DIST_BASE + providerValue);
-      MOD_CACHE.set(key, mod.exports);
+      const fn = new Function("exports", "require", "module", "__filename", "__dirname", "fetch", "Buffer", "process", code);
+      fn(mod.exports, modRequire, mod, url, url.replace(/\/[^/]+$/, ""), vegaFetch, BufferPoly, ProcessPoly);
+      MOD_CACHE.set(relPath, mod.exports);
       return mod.exports;
     })();
-    MOD_INFLIGHT.set(key, p);
+    MOD_INFLIGHT.set(relPath, p);
     try {
       return await p;
     } finally {
-      MOD_INFLIGHT.delete(key);
+      MOD_INFLIGHT.delete(relPath);
     }
+  }
+
+  async function loadModule(providerValue, modName) {
+    const relPath = `${encodeURIComponent(providerValue)}/${modName}.js`;
+    return loadModuleByPath(relPath, null);
   }
 
   // ---- Manifest & settings state ----
@@ -1070,6 +1165,10 @@
     return picks.slice(0, 2);
   }
 
+  function makeSignal() {
+    try { return new AbortController().signal; } catch (_) { return { aborted: false, addEventListener: function(){}, removeEventListener: function(){} }; }
+  }
+
   async function catalogue(providerValue, category, page) {
     const pInfo = getProvider(providerValue);
     if (category === "anime" && pInfo && pInfo.type !== "anime" && pInfo.type !== "global") {
@@ -1090,12 +1189,13 @@
           filter: entry.filter || "",
           page: page || 1,
           providerValue,
+          signal: makeSignal(),
           providerContext
         });
         const items = (Array.isArray(list) ? list : []).filter(x => x && x.title && x.link).map(x => ({
           id: x.link,
           name: String(x.title).trim(),
-          poster: String(x.image || ""),
+          poster: String(x.image || "").replace(/^\/\//, "https://"),
           isTv: category === "series",
           vegaProvider: providerValue,
           vegaLink: x.link
@@ -1120,12 +1220,13 @@
       searchQuery: String(query || ""),
       page: page || 1,
       providerValue,
+      signal: makeSignal(),
       providerContext
     });
     const items = (Array.isArray(list) ? list : []).filter(x => x && x.title && x.link).map(x => ({
       id: x.link,
       name: String(x.title).trim(),
-      poster: String(x.image || ""),
+      poster: String(x.image || "").replace(/^\/\//, "https://"),
       isTv: false,
       vegaProvider: providerValue,
       vegaLink: x.link
@@ -1137,7 +1238,7 @@
     const metaMod = await loadModule(providerValue, "meta");
     const getMeta = metaMod.getMeta || metaMod.default?.getMeta;
     if (typeof getMeta !== "function") return { ok: false, error: "getMeta missing" };
-    const info = await getMeta({ link, provider: providerValue, providerContext });
+    const info = await getMeta({ link, provider: providerValue, signal: makeSignal(), providerContext });
     return { ok: true, meta: info || {} };
   }
 
@@ -1145,7 +1246,7 @@
     const epMod = await loadModule(providerValue, "episodes");
     const getEpisodes = epMod.getEpisodes || epMod.default?.getEpisodes;
     if (typeof getEpisodes !== "function") return { ok: false, error: "getEpisodes missing" };
-    const list = await getEpisodes({ url, providerContext });
+    const list = await getEpisodes({ url, signal: makeSignal(), providerContext });
     return { ok: true, episodes: Array.isArray(list) ? list : [] };
   }
 
@@ -1181,7 +1282,7 @@
     return epList[0].link || "";
   }
 
-  async function streams(providerValue, v, se, ep) {
+  async function streams(providerValue, v, se, ep, isDl) {
     let targetLink = v.subjectId || v.vegaLink || "";
     const mediaType = v.isTv ? "series" : "movie";
 
@@ -1192,10 +1293,13 @@
         targetLink = pickEpisodeLink(epRes.episodes, se, ep) || targetLink;
       }
     } else if (Array.isArray(v.directLinks) && v.directLinks.length) {
+      let chosenDl = v.directLinks[0];
       if (v.isTv && v.directLinks.length > 1) {
-        targetLink = pickEpisodeLink(v.directLinks, se, ep) || v.directLinks[0].link || targetLink;
-      } else {
-        targetLink = v.directLinks[0].link || targetLink;
+        const epL = pickEpisodeLink(v.directLinks, se, ep);
+        chosenDl = v.directLinks.find(d => d.link === epL) || chosenDl;
+      }
+      if (chosenDl) {
+        targetLink = chosenDl.link || targetLink;
       }
     } else if (v.needsMetaLookup && targetLink) {
       // Came from cross-provider search (title -> posts.js); fetch meta.js to get linkList
@@ -1225,6 +1329,8 @@
     const raw = await getStream({
       link: targetLink,
       type: mediaType,
+      signal: makeSignal(),
+      isDownload: !!isDl,
       providerContext
     });
 

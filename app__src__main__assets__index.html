@@ -898,11 +898,6 @@ document.addEventListener("DOMContentLoaded",()=>{
   </div>
 
 
-  <div class="set-group">
-    <div class="set-title">Stream providers</div>
-    <div class="cardbox" id="provList"></div>
-  </div>
-
   <div class="set-group" id="vegaSetGroup">
     <div class="set-title">Vega providers (catalogue, streaming &amp; downloads)</div>
     <div class="cardbox" style="padding:12px">
@@ -1161,7 +1156,7 @@ function providerCard(x,provider){
 }
 function dedupeCards(list){
   const out=[];
-  for(const c of list){if(!c||!c.id||!c.title||!c.image||!isAllowedTitle(c,false))continue;
+  for(const c of list){if(!c||!c.id||!c.title||(!c.image&&c.source!=="vega")||!isAllowedTitle(c,false))continue;
     const k=nrm(c.title);if(!k||SEEN_TITLES.has(k))continue;SEEN_TITLES.add(k);out.push(c)}
   return out;
 }
@@ -1197,23 +1192,15 @@ function reset(){
   LOAD_TOKEN++;busy=false;page=1;items=[];end=false;SEEN_TITLES=new Set();
   $("#grid").innerHTML="";$("#shelves").innerHTML="";$("#spotlight").hidden=true;$("#more").hidden=true;load();
 }
-function enabledNativeProviders(){
-  let off=[];try{off=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
-  return [{k:"castle",n:"Castle"},{k:"movieboxweb",n:"MovieBox Web"}].filter(p=>!off.includes(p.k));
-}
-function renderProviderSettings(){
-  const host=$("#provList");if(!host)return;
-  const all=[{k:"castle",n:"Castle"},{k:"movieboxweb",n:"MovieBox Web"}];
-  let off=[];try{off=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
-  host.innerHTML=all.map(p=>`<div class="set-row"><div class="set-row-text"><b>${esc(p.n)}</b><small>${p.k==="movieboxweb"?"Movie and TV catalogue, search, language versions and playback":"Native streaming provider"}</small></div><button class="set-switch ${off.includes(p.k)?"":"on"}" data-provider="${p.k}" role="switch" aria-checked="${!off.includes(p.k)}" aria-label="${esc(p.n)}"></button></div>`).join("");
-  host.querySelectorAll("[data-provider]").forEach(btn=>btn.onclick=()=>{
-    let current=[];try{current=JSON.parse(localStorage.getItem("provOff1")||"[]")}catch(e){}
-    const key=btn.dataset.provider;
-    current=btn.classList.contains("on")?[...new Set([...current,key])]:current.filter(x=>x!==key);
-    localStorage.setItem("provOff1",JSON.stringify(current));
-    renderProviderSettings();
+function enabledNativeProviders(){return []}
+function renderProviderSettings(){}
 function renderVegaSettings(){
-  const host=$("#vegaProvList");if(!host||!window.VegaHub)return;
+  const host=$("#vegaProvList");if(!host)return;
+  if(!window.VegaHub){
+    const m=$("#vegaMetaMsg");
+    if(m)m.textContent="vega.js not loaded — check app/src/main/assets/vega.js";
+    return;
+  }
   const all=VegaHub.getManifest();
   const q=($("#vegaQ")?.value||"").trim().toLowerCase();
   const typ=$("#vegaType")?.value||"";
@@ -1252,10 +1239,7 @@ if($("#vegaRefresh"))$("#vegaRefresh").onclick=async()=>{
   catch(e){if(msg)msg.textContent="Refresh failed: "+(e.message||e)}
   btn.disabled=false;
 };
-if(window.VegaHub){renderVegaSettings();window.addEventListener("vega:manifest",renderVegaSettings);VegaHub.init().then(renderVegaSettings).catch(()=>{})}else{const m=$("#vegaMetaMsg");if(m)m.textContent="vega.js not loaded — check app/src/main/assets/vega.js"}reset();
-  });
-}
-renderProviderSettings();
+if(window.VegaHub){renderVegaSettings();window.addEventListener("vega:manifest",renderVegaSettings);VegaHub.init().then(renderVegaSettings).catch(()=>{})}else{renderVegaSettings()}
 
 let LOAD_TOKEN=0;
 async function load(){
@@ -1266,13 +1250,9 @@ async function load(){
     if(mode==="search"){
       const term=$("#q").value.trim();
       if(BLOCKED_SEARCH.test(term)){g.innerHTML='<div class="msg">Explicit adult searches are not supported.</div>';busy=false;$("#more").hidden=true;return}
-      const enabled=enabledNativeProviders();
       const vegaEn=window.VegaHub?VegaHub.getEnabledProviders():[];
-      if(!enabled.length&&!vegaEn.length){g.innerHTML='<div class="msg">Enable a provider in Settings → Stream providers or Vega providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
-      const allSearchSources=[
-        ...enabled.map(p=>({k:p.k,fn:()=>nativeSearch(p.k,term)})),
-        ...vegaEn.map(vp=>({k:"vega:"+vp.value,fn:()=>VegaHub.search(vp.value,term,1).then(r=>(r.items||[]).map(x=>providerCard(x,"vega:"+vp.value)))}))
-      ];
+      if(!vegaEn.length){g.innerHTML='<div class="msg">Enable a provider in Settings → Vega providers to search.</div>';end=true;busy=false;$("#more").hidden=true;return}
+      const allSearchSources=vegaEn.map(vp=>({k:"vega:"+vp.value,fn:()=>VegaHub.search(vp.value,term,1).then(r=>(r.items||[]).map(x=>providerCard(x,"vega:"+vp.value)))}));
       jobs=allSearchSources.map(s=>s.fn());
       const results=await Promise.allSettled(jobs);if(tok!==LOAD_TOKEN)return;
       g.innerHTML="";let all=[];
@@ -1280,13 +1260,9 @@ async function load(){
       const clean=dedupeCards(all);items=clean;draw(clean);if(!clean.length)g.innerHTML='<div class="msg">No results from enabled providers.'+esc(provWhy())+'</div>';
       end=true;busy=false;$("#more").hidden=true;return;
     }
-    // Browse enabled native providers + enabled Vega providers.
-    const enabled=enabledNativeProviders();
+    // Browse enabled Vega providers.
     const vegaEn=window.VegaHub?VegaHub.getEnabledProviders():[];
-    const catSources=[
-      ...enabled.map(p=>({k:p.k,n:p.n,fn:()=>provCall("provCatalogue",p.k,cur.kind,page)})),
-      ...vegaEn.map(vp=>({k:"vega:"+vp.value,n:vp.display_name,fn:()=>VegaHub.catalogue(vp.value,cur.kind,page)}))
-    ];
+    const catSources=vegaEn.map(vp=>({k:"vega:"+vp.value,n:vp.display_name,fn:()=>VegaHub.catalogue(vp.value,cur.kind,page)}));
     if(cur.kind==="discover"||cur.kind==="movies"||cur.kind==="series"||cur.kind==="anime"){
       jobs=catSources.map(s=>s.fn());
     }
@@ -1299,12 +1275,12 @@ async function load(){
         let list=(sec.items||[]).map(x=>providerCard(x,provider.k));
         if(cur.kind==="movies")list=list.filter(x=>x.type==="movie");
         if(cur.kind==="series")list=list.filter(x=>x.type==="series");
-        if(cur.kind==="anime")list=list.filter(x=>/anime|animation/i.test((x.genres||[]).join(" "))||/anime/i.test(sec.title||""));
+        if(cur.kind==="anime")list=list.filter(x=>(x.source==="vega"&&VegaHub.getProvider(x.vegaProvider)?.type==="anime")||/anime|animation/i.test((x.genres||[]).join(" "))||/anime/i.test(sec.title||""));
         const clean=dedupeCards(list);if(clean.length){added=true;items.push(...clean);draw(clean,`${sec.title||"Catalogue"} · ${provider.n}`)}
       }
     }
     if(!added&&items.length===0){
-      const msg=!enabled.length?"Enable a provider in Settings → Stream providers.":
+      const msg=!vegaEn.length?"Enable a provider in Settings → Vega providers.":
         "No titles returned from enabled providers."+esc(provWhy());
       $("#shelves").innerHTML=`<div class="msg">${msg}</div>`;end=true
     }
@@ -1683,7 +1659,7 @@ let hls=null,dash=null,SRC=[],cap=0,PB=null,CUR=0;
 
 // ---- streaming providers: Castle (native Kotlin, via the Android bridge) ----
 // Each provider is searched and resolved independently; one failing never affects the others.
-const PROVS=[{k:"castle",n:"Castle"},{k:"movieboxweb",n:"MovieBox Web"}];
+const PROVS=[];
 const PROV_ERR={};
 const provWhy=()=>{const e=Object.entries(PROV_ERR).filter(([,v])=>v).slice(-2);return e.length?" "+e.map(([k,v])=>provLabel(k)+": "+v).join(" · "):""};
 function provCall(method,...args){
@@ -1698,21 +1674,6 @@ function provCall(method,...args){
 async function resolveProviderForTitle(title,year){
   const isTv=(typeof D!=="undefined"&&D)?(D.type==="series"?1:D.type==="movie"?0:-1):-1;
   const cache=(typeof D!=="undefined"&&D)?(D._provCache=D._provCache||{}):{};
-  const jobs=PROVS.filter(p=>!OFF.has(p.k)).map(async p=>{
-    if(cache[p.k])return cache[p.k];
-    try{
-      const r=await provCall("provSearch",p.k,String(title||""),String(year||""),isTv);
-      if(!r||!r.ok){PROV_ERR[p.k]=(r&&r.error)||"no response";return []}
-      const it=(r.items||[])[0];
-      if(!it){PROV_ERR[p.k]="";return []}
-      PROV_ERR[p.k]="";
-      const out=(it.langs&&it.langs.length?it.langs:[{id:"",name:"Original"}]).map(l=>({
-        provider:p.k,pname:p.n,pkey:p.k,lang:l.name||"Original",resId:l.id||"",
-        subjectId:it.id,detailPath:"",isTv:it.isTv?1:0,fallbackSubjectId:"",fallbackDetailPath:""
-      }));
-      cache[p.k]=out;return out;
-    }catch(e){PROV_ERR[p.k]=String(e&&e.message||e).slice(0,80);return []}
-  });
   const vegaJobs=(window.VegaHub?VegaHub.getEnabledProviders():[]).map(async vp=>{
     const pk="vega:"+vp.value;
     if(cache[pk])return cache[pk];
@@ -1739,7 +1700,7 @@ async function resolveProviderForTitle(title,year){
       cache[pk]=out;return out;
     }catch(e){PROV_ERR[pk]=String(e&&e.message||e).slice(0,80);return []}
   });
-  const all=(await Promise.all([...jobs,...vegaJobs])).flat();
+  const all=(await Promise.all(vegaJobs)).flat();
   return all.length?all:null;
 }
 async function requestPlay(v,withEpisode,se,ep,isDl){
@@ -1747,7 +1708,7 @@ async function requestPlay(v,withEpisode,se,ep,isDl){
   if(v.provider.startsWith("stremio:"))return requestAddon(v,se,ep);
   if(v.provider.startsWith("vega:")&&window.VegaHub){
     try{
-      const r=await VegaHub.streams(v.provider.slice(5),v,withEpisode?(se||1):1,withEpisode?(ep||1):1);
+      const r=await VegaHub.streams(v.provider.slice(5),v,withEpisode?(se||1):1,withEpisode?(ep||1):1,!!isDl);
       if(!r||!r.ok){PROV_ERR[v.provider]=(r&&r.error)||"no response";return null}
       PROV_ERR[v.provider]="";
       const subs=(r.subs||[]).filter(c=>c&&c.url);
