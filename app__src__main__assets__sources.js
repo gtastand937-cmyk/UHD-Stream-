@@ -83,7 +83,8 @@ const providerList=$("#provList");if(providerList)providerList.onclick=e=>{
 // ---- Live TV ----
 const LIVE_URL="https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8";
 // Live TV combines two public lists: Free-TV and iptv-org (grouped by country; the adult list is never used).
-const LIVE_URLS=[LIVE_URL,"https://iptv-org.github.io/iptv/index.country.m3u"];
+const LIVE_URLS=[LIVE_URL,"https://iptv-org.github.io/iptv/index.country.m3u", "https://livetvbytg.lovable.app/api/public/playlist.m3u"];
+const LIVE_CACHE_VERSION=2;
 // Channels added by hand (always listed first, under the region in "group").
 const EXTRA_CHANNELS=[
   {name:"Sony MAX",group:"India",logo:"https://commons.wikimedia.org/wiki/Special:FilePath/SONY_MAX_Logo_2022.png",type:"m3u8",headers:{},url:"https://drk6xq0vhn.gpcdn.net/hls/set_max_m4fb8dz2wp6kr9s_720/index.m3u8"}
@@ -125,7 +126,7 @@ async function loadChannels(){
   if(saved&&saved.list&&saved.list.length){
     ALL=saved.list.filter(c=>guardVerdict({title:c.name,group:c.group,logo:c.logo})!==2);
     fillRegions();renderChannels();
-    if(Date.now()-saved.at<7*864e5){liveMsg("");LOADING=false;return}
+    if(saved.version===LIVE_CACHE_VERSION&&Date.now()-saved.at<7*864e5){liveMsg("");LOADING=false;return}
   }else liveMsg("Loading channels…");
   try{
     const rs=await Promise.allSettled(LIVE_URLS.map(u=>provCall("loadPlaylist",u,"")));
@@ -144,7 +145,7 @@ async function loadChannels(){
     if(!merged.length)throw new Error(lastErr||"no channels found");
     if(lastErr&&ALL.length){LOADING=false;return}
     ALL=merged;
-    liveDb("readwrite",x=>x.put({at:lastErr?0:Date.now(),list:merged},"all"));
+    liveDb("readwrite",x=>x.put({version:LIVE_CACHE_VERSION,at:lastErr?0:Date.now(),list:merged},"all"));
     liveMsg("");fillRegions();renderChannels();
   }catch(e){if(!ALL.length)liveMsg("Couldn't load channels: "+e.message+". Reopen this tab to retry.")}
   LOADING=false;
@@ -252,5 +253,6 @@ $("#chList").onclick=async e=>{
     catch(err){liveMsg("Couldn't open "+c.name+": "+err.message);return}
   }
   Android.playNative(JSON.stringify({live:true,embed,title:c.name,baseTitle:c.name,path:"",movie:false,se:0,ep:0,epList:[],dubs:[],dubVers:[],dub:0,
-    startPos:0,base:"",sources:[{url:c.url,type,q:0,headers:c.headers,provider:"Live TV",name:c.name}],subs:[]}));
+    startPos:0,base:"",sources:[{url:c.url,type,q:0,headers:c.headers,provider:"Live TV",name:c.name,
+      drmScheme:c.drmScheme||"",drmLicenseUrl:c.drmLicenseUrl||"",drmHeaders:c.drmHeaders||{}}],subs:[]}));
 };

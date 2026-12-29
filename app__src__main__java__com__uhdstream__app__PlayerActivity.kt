@@ -1498,8 +1498,14 @@ class PlayerActivity : AppCompatActivity() {
         if (isLive) showLoading("Loading")
         cancelAutoNext()
         val token = ++loadToken
+        val (url, type, _) = sources[si]
+        val sourceInfo = srcInfo[url]
+        val drmScheme = sourceInfo?.optString("drmScheme").orEmpty().lowercase()
+        val drmUrl = sourceInfo?.optString("drmLicenseUrl").orEmpty()
+        val hasDrm = drmScheme.isNotBlank() && drmUrl.isNotBlank()
+        val exo = hasDrm || dolbyVisionFile || useAndroidDecoder(si)
         val old = player
-        val switchingEngine = old != null && (old is ExoPlayer) != (dolbyVisionFile || useAndroidDecoder(si))
+        val switchingEngine = old != null && (old is ExoPlayer) != exo
         playerView.player = null
         old?.release()
         player = null
@@ -1515,12 +1521,6 @@ class PlayerActivity : AppCompatActivity() {
             }, 150L)
             return
         }
-        val (url, type, _) = sources[si]
-        val sourceInfo = srcInfo[url]
-        val drmScheme = sourceInfo?.optString("drmScheme").orEmpty().lowercase()
-        val drmUrl = sourceInfo?.optString("drmLicenseUrl").orEmpty()
-        val hasDrm = drmScheme.isNotBlank() && drmUrl.isNotBlank()
-        val exo = hasDrm || dolbyVisionFile || useAndroidDecoder(si)
         val p: Player = if (exo) createExo(url) else createMpv(url, pos)
         player = p
         playerView.player = p
