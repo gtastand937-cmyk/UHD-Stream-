@@ -24,7 +24,7 @@ object ExternalSources {
             PlaylistParser.parse(body, finalUrl)
         }
         check(parsed.channels.isNotEmpty()) {
-            if (parsed.drmSkipped > 0) "Only DRM-protected channels, which this app doesn't play"
+            if (parsed.drmSkipped > 0) "No supported DRM channels found. Check DRM type and license URL."
             else "No playable channels found in this playlist"
         }
         val channels = JSONArray()
@@ -32,7 +32,9 @@ object ExternalSources {
             val headers = JSONObject().put("User-Agent", USER_AGENT)
             c.headers.forEach { (k, v) -> headers.put(k, v) }
             channels.put(JSONObject().put("name", c.name).put("url", c.url).put("group", c.group)
-                .put("logo", c.logo).put("type", PlaylistParser.typeOf(c.url)).put("headers", headers))
+                .put("logo", c.logo).put("type", PlaylistParser.typeOf(c.url)).put("headers", headers)
+                .put("drmScheme", c.drmScheme).put("drmLicenseUrl", c.drmLicenseUrl)
+                .put("drmHeaders", JSONObject(c.drmHeaders)))
         }
         JSONObject().put("ok", true).put("channels", channels).put("drmSkipped", parsed.drmSkipped)
             .put("unsupportedSkipped", parsed.unsupportedSkipped).put("truncated", parsed.truncated)

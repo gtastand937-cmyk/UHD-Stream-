@@ -5,8 +5,8 @@ import java.net.URLDecoder
 
 /**
  * M3U / M3U8 playlist parser, ported from MovieBox-TUI's src/providers/tv/parser.rs and extended
- * with the common request-header conventions (#EXTVLCOPT and the "url|Header=value" suffix).
- * DRM-protected entries are counted and skipped.
+ * with request headers and Kodi-style DRM metadata. DRM entries are retained for the
+ * Media3 DRM path; the mpv/FFmpeg path remains unchanged for clear streams.
  */
 object PlaylistParser {
     const val MAX_CHANNELS = 15000
@@ -16,7 +16,10 @@ object PlaylistParser {
         val url: String,
         val group: String = "",
         val logo: String = "",
-        val headers: Map<String, String> = emptyMap()
+        val headers: Map<String, String> = emptyMap(),
+        val drmScheme: String = "",
+        val drmLicenseUrl: String = "",
+        val drmHeaders: Map<String, String> = emptyMap()
     )
 
     data class Result(val channels: List<Channel>, val drmSkipped: Int, val unsupportedSkipped: Int, val truncated: Boolean)
@@ -39,7 +42,9 @@ object PlaylistParser {
         var name = ""
         var group = ""
         var logo = ""
-        var protectedEntry = false
+        var drmScheme = ""
+        var drmLicenseUrl = ""
+        var drmHeaders = LinkedHashMap<String, String>()
         var headers = LinkedHashMap<String, String>()
 
         for (raw in text.lineSequence()) {
@@ -67,7 +72,32 @@ object PlaylistParser {
                         "http-origin" -> headers["Origin"] = value
                     }
                 }
-                line.startsWith("#KODIPROP:", true) -> if (line.contains("license", true)) protectedEntry = true
+                line.startsWith("#KODIPROP:", true) -> {
+                    val prop = line.substringAfter(':').trim()
+                    val key = prop.substringBefore('=', "").trim().lowercase()
+                    val value = prop.substringAfter('=', "").trim()
+                    when (key) {
+                        "inputstream.adaptive.license_type" -> drmScheme = when (value.lowercase()) {
+                            "com.widevine.alpha", "widevine" -> "widevine"
+                            "com.microsoft.playready", "playready" -> "playready"
+                            "org.w3.clearkey", "clearkey" -> "clearkey"
+                            else -> value.lowercase()
+                        }
+                        "inputstream.adaptive.license_key" -> {
+                            // Kodi syntax: URL|Header=value&Header2=value|... . Only the
+                            // license URL and request headers are needed by Media3.
+                            val parts = value.split('|')
+                            drmLicenseUrl = parts.firstOrNull().orEmpty().trim()
+                            val headerPart = parts.getOrNull(1).orEmpty()
+                            headerPart.split('&').forEach { pair ->
+                                if (!pair.contains('=')) return@forEach
+                                val hk = pair.substringBefore('=').trim()
+                                val hv = pair.substringAfter('=').trim()
+                                if (hk.isNotEmpty()) drmHeaders[hk] = hv
+                            }
+                        }
+                    }
+                }
                 line.startsWith("#") -> {}
                 else -> {
                     var url = line.substringBefore('|').trim()
@@ -86,12 +116,17 @@ object PlaylistParser {
                     }
                     url = absolute(url, sourceUrl)
                     when {
-                        protectedEntry -> drm++
                         !isHttp(url) -> unsupported++
                         out.size >= MAX_CHANNELS -> truncated = true
-                        else -> out.add(Channel(name.ifEmpty { nameFromUrl(url) }, url, group, logo, headers))
+                        else -> {
+                            val hasDrm = drmScheme.isNotBlank() || drmLicenseUrl.isNotBlank()
+                            if (hasDrm && (drmScheme !in setOf("widevine", "playready", "clearkey") || drmLicenseUrl.isBlank())) drm++
+                            else out.add(Channel(name.ifEmpty { nameFromUrl(url) }, url, group, logo, headers,
+                                drmScheme.takeIf { hasDrm }.orEmpty(), drmLicenseUrl.takeIf { hasDrm }.orEmpty(), drmHeaders))
+                        }
                     }
-                    name = ""; group = ""; logo = ""; protectedEntry = false
+                    name = ""; group = ""; logo = ""
+                    drmScheme = ""; drmLicenseUrl = ""; drmHeaders = LinkedHashMap()
                     headers = LinkedHashMap()
                 }
             }

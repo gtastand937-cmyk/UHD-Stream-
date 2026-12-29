@@ -1516,7 +1516,11 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         val (url, type, _) = sources[si]
-        val exo = dolbyVisionFile || useAndroidDecoder(si)
+        val sourceInfo = srcInfo[url]
+        val drmScheme = sourceInfo?.optString("drmScheme").orEmpty().lowercase()
+        val drmUrl = sourceInfo?.optString("drmLicenseUrl").orEmpty()
+        val hasDrm = drmScheme.isNotBlank() && drmUrl.isNotBlank()
+        val exo = hasDrm || dolbyVisionFile || useAndroidDecoder(si)
         val p: Player = if (exo) createExo(url) else createMpv(url, pos)
         player = p
         playerView.player = p
@@ -1651,6 +1655,23 @@ class PlayerActivity : AppCompatActivity() {
         })
 
         val b = MediaItem.Builder().setUri(url)
+        if (hasDrm) {
+            val schemeUuid = when (drmScheme) {
+                "widevine" -> C.WIDEVINE_UUID
+                "playready" -> C.PLAYREADY_UUID
+                "clearkey" -> C.CLEARKEY_UUID
+                else -> null
+            }
+            if (schemeUuid != null) {
+                val licenseHeaders = LinkedHashMap<String, String>()
+                val drmHeadersJson = sourceInfo?.optJSONObject("drmHeaders")
+                if (drmHeadersJson != null) drmHeadersJson.keys().forEach { k -> licenseHeaders[k] = drmHeadersJson.optString(k) }
+                b.setDrmConfiguration(MediaItem.DrmConfiguration.Builder(schemeUuid)
+                    .setLicenseUri(Uri.parse(drmUrl))
+                    .setLicenseRequestHeaders(licenseHeaders)
+                    .build())
+            }
+        }
         // Force MIME only for adaptive manifests. For MKV/MP4/WebM/TS/etc. allow the
         // progressive extractors to sniff the actual container, including signed URLs
         // whose path has no extension or whose provider labels the format imprecisely.
