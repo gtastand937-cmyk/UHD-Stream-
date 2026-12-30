@@ -373,6 +373,13 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun openDownloads() { openDownloadsTab() }
 
+        // Open download-provider pages only in UHD Stream's own WebView, never an external browser.
+        @JavascriptInterface
+        fun openWebsite(url: String) {
+            val uri = try { android.net.Uri.parse(url) } catch (_: Exception) { return }
+            if (uri.scheme != "http" && uri.scheme != "https") return
+            runOnUiThread { openSite(uri.toString()) }
+        }
 
         @android.webkit.JavascriptInterface
         fun setUiMode(mode: String) {
@@ -976,6 +983,14 @@ class MainActivity : AppCompatActivity() {
             if (!cookie.isNullOrBlank()) put("Cookie", cookie)
         }
         dlEnsureLoaded()
+        val activeWebsiteDownload = dlTasks.values.firstOrNull {
+            it.webDownload && it.status in setOf("queued", "downloading", "paused")
+        }
+        if (activeWebsiteDownload != null) {
+            showWebsiteDownloadBanner("One website download at a time")
+            android.widget.Toast.makeText(this, "Finish or cancel the current website download first.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         if (dlTasks.values.any { normalizeDownloadUrl(it.url) == normalizeDownloadUrl(url) }) {
             showWebsiteDownloadBanner("Already in Downloads")
             android.widget.Toast.makeText(this, "This download is already in your Downloads.", android.widget.Toast.LENGTH_LONG).show()

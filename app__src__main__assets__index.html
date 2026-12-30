@@ -3599,8 +3599,9 @@ async function getCaps(x){
   return [];
 }
 
-// ---- website-only download chooser: show enabled providers and open the selected title search ----
-(function installWebsiteDownloadChooser(){
+// ---- download destination chooser: Providers or Websites ----
+const downloadEpisodeProviders = downloadEpisode;
+(function installDownloadDestinationChooser(){
   const slots=Array.isArray(window.DL_PROVIDER_SLOTS)?window.DL_PROVIDER_SLOTS:[];
   const key="uhd_dl_website_provider_enabled_v1";
   function enabled(slot){
@@ -3612,35 +3613,57 @@ async function getCaps(x){
     const q=String(title||"")+(se?" Season "+se+" Episode "+(ep||1):"");
     try{const u=new URL(base);u.searchParams.set("s",q);return u.toString()}catch(_){return base+(base.includes("?")?"&":"?")+"s="+encodeURIComponent(q)}
   }
-  window.downloadEpisode=function(se,ep,posterImg){
-    if(D.unreleased){uhdToast("Stream is not available to download.",true);return}
-    const title=D.title+(se?` · S${se} E${ep}`:"");
-    $("#dlTitle").textContent=title;
+  let active={se:0,ep:0,title:""};
+  function showTopLevel(){
+    $("#dlTitle").textContent=active.title;
+    $("#dlSub2").textContent="Choose where to download";
+    $("#dlScroll").scrollTop=0;
+    $("#dlProv").innerHTML=
+      '<button type="button" class="website-provider-btn" data-dl-choice="providers"><span><b>Providers</b><small>Find available files from app download providers</small></span><span class="go">›</span></button>'+
+      '<button type="button" class="website-provider-btn" data-dl-choice="websites"><span><b>Websites</b><small>Search configured download websites inside UHD Stream</small></span><span class="go">›</span></button>';
+    $("#dlProv").onclick=e=>{
+      const b=e.target.closest("[data-dl-choice]");if(!b)return;
+      if(b.dataset.dlChoice==="providers"){
+        downloadEpisodeProviders(active.se,active.ep,active.posterImg);
+        return;
+      }
+      showWebsiteList();
+    };
+    dlOpen();
+  }
+  function showWebsiteList(){
+    $("#dlTitle").textContent=active.title;
     $("#dlSub2").textContent="Choose a website to search for this title";
     $("#dlScroll").scrollTop=0;
-    const list=slots.filter(s=>s&&s.name&&enabled(s)&&searchUrl(s,D.title,se,ep));
+    const list=slots.filter(s=>s&&s.name&&enabled(s)&&searchUrl(s,active.rawTitle,active.se,active.ep));
     const box=$("#dlProv");
-    if(!list.length){box.innerHTML='<div class="dls-note">No download websites are enabled. Turn on a provider in Settings.</div>'}
-    else box.innerHTML=list.map((slot,i)=>`<button type="button" class="website-provider-btn" data-website-provider="${i}"><span><b>${esc(slot.name)}</b><small>Search this title on website</small></span><span class="go">›</span></button>`).join("");
+    if(!list.length){box.innerHTML='<div class="dls-note">No download websites are enabled. Turn on a website in Settings.</div>'}
+    else box.innerHTML=list.map((slot,i)=>`<button type="button" class="website-provider-btn" data-website-provider="${i}"><span><b>${esc(slot.name)}</b><small>Search this title inside UHD Stream</small></span><span class="go">›</span></button>`).join("");
     box.onclick=e=>{
       const b=e.target.closest("[data-website-provider]");if(!b)return;
       const slot=list[+b.dataset.websiteProvider];if(!slot)return;
-      const url=searchUrl(slot,D.title,se,ep);if(url)window.location.href=url;
+      const url=searchUrl(slot,active.rawTitle,active.se,active.ep);if(!url)return;
+      // The native bridge opens the URL in UHD Stream's protected in-app WebView.
+      try{if(window.Android&&typeof Android.openWebsite==="function"){Android.openWebsite(url);dlClose();return}}catch(_){}
+      // Browser fallback is only for non-Android preview/testing.
+      window.location.href=url;
     };
-    dlOpen();
+  }
+  window.downloadEpisode=function(se,ep,posterImg){
+    if(D.unreleased){uhdToast("Stream is not available to download.",true);return}
+    active={se:se||0,ep:ep||0,posterImg:posterImg||"",rawTitle:D.title,title:D.title+(se?` · S${se} E${ep}`:"")};
+    showTopLevel();
   };
-  // Provide persistent provider switches in the existing Settings section.
   function renderWebsiteProviderSettings(){
     const host=$("#dlProvSettings");if(!host)return;
     const hasAb=!!(window.Android&&typeof Android.getAdBlock==="function");
     let abOn=false;try{abOn=hasAb&&!!Android.getAdBlock()}catch(_){}
     const abRow=hasAb?`<div class="set-row"><div class="set-row-text"><b>Strict ad blocker</b><small>Blocks ads, pop-ups, trackers and redirects on provider websites</small></div><button type="button" class="set-switch${abOn?" on":""}" role="switch" aria-checked="${abOn}" data-ab-toggle="1" aria-label="Strict ad blocker"></button></div>`:"";
-    host.innerHTML=abRow+slots.map(slot=>`<div class="set-row"><div class="set-row-text"><b>${esc(slot.name)}</b><small>Open title search on this website</small></div><button type="button" class="set-switch${enabled(slot)?" on":""}" role="switch" aria-checked="${enabled(slot)}" data-dl-site-toggle="${esc(slot.name)}" aria-label="${esc(slot.name)}"></button></div>`).join("");
+    host.innerHTML=abRow+slots.map(slot=>`<div class="set-row"><div class="set-row-text"><b>${esc(slot.name)}</b><small>Open title search inside UHD Stream</small></div><button type="button" class="set-switch${enabled(slot)?" on":""}" role="switch" aria-checked="${enabled(slot)}" data-dl-site-toggle="${esc(slot.name)}" aria-label="${esc(slot.name)}"></button></div>`).join("");
     host.onclick=e=>{const t=e.target.closest("[data-ab-toggle]");if(t){try{Android.setAdBlock(!Android.getAdBlock())}catch(_){}renderWebsiteProviderSettings();return}const b=e.target.closest("[data-dl-site-toggle]");if(!b)return;const name=b.dataset.dlSiteToggle;let saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")}catch(_){}saved[name]=!enabled({name});localStorage.setItem(key,JSON.stringify(saved));renderWebsiteProviderSettings()};
   }
   renderWebsiteProviderSettings();
 })();
-
 // ---- one-time cleanup of stored data from providers that no longer exist ----
 (function(){
   try{
