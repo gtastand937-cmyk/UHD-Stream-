@@ -86,7 +86,8 @@ const LIVE_URL="https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m
 // Live TV combines two public lists: Free-TV and iptv-org (grouped by country; the adult list is never used).
 // MY_URL is first, so its channels replace same-named ones from the public lists.
 const LIVE_URLS=[MY_URL,LIVE_URL,"https://iptv-org.github.io/iptv/index.country.m3u"];
-const LIVE_CACHE_VERSION=3;
+const LIVE_CACHE_VERSION=4;
+const LIVE_REFRESH_MS=4*60e3;
 // Channels added by hand (always listed first, under the region in "group").
 const EXTRA_CHANNELS=[
   {name:"Sony MAX",group:"India",logo:"https://commons.wikimedia.org/wiki/Special:FilePath/SONY_MAX_Logo_2022.png",type:"m3u8",headers:{},url:"https://drk6xq0vhn.gpcdn.net/hls/set_max_m4fb8dz2wp6kr9s_720/index.m3u8"}
@@ -102,7 +103,7 @@ const catOf=n=>(CAT_RX.find(x=>x[1].test(n))||["Other"])[0];
 const FAVS=new Set(loadJson("liveFavs",[])||[]);
 const favKey=c=>(c.group||"")+"|"+nrm(c.name);
 const saveFavs=()=>saveJson("liveFavs",[...FAVS]);
-let ALL=[],CHANNELS=[],CAT=FAVS.size?"Favourites":"All",SHOW_MAX=200,LOADING=false;
+let ALL=[],CHANNELS=[],CAT=FAVS.size?"Favourites":"All",SHOW_MAX=200,LOADING=false,LAST_LOADED_AT=0;
 let REGION=loadJson("liveRegion","India");
 const liveMsg=t=>{$("#liveMsg").textContent=t||""};
 const channelAllowed=c=>{const n=c.name+" "+c.group;
@@ -122,14 +123,17 @@ const liveDb=(mode,fn)=>new Promise(res=>{try{const o=indexedDB.open("uhdLive",1
   o.onsuccess=()=>{const t=o.result.transaction("k",mode),r=fn(t.objectStore("k"));
     t.oncomplete=()=>{o.result.close();res(r.result)};t.onabort=t.onerror=()=>res(null)}}catch(e){res(null)}});
 async function loadChannels(){
-  if(ALL.length||LOADING)return;
+  if(LOADING)return;
+  if(ALL.length&&Date.now()-LAST_LOADED_AT<LIVE_REFRESH_MS)return;
   LOADING=true;
-  const saved=await liveDb("readonly",x=>x.get("all"));
-  if(saved&&saved.list&&saved.list.length){
-    ALL=saved.list.filter(c=>guardVerdict({title:c.name,group:c.group,logo:c.logo})!==2);
-    fillRegions();renderChannels();
-    if(saved.version===LIVE_CACHE_VERSION&&Date.now()-saved.at<5*60e3){liveMsg("");LOADING=false;return}
-  }else liveMsg("Loading channels…");
+  if(!ALL.length){
+    const saved=await liveDb("readonly",x=>x.get("all"));
+    if(saved&&saved.list&&saved.list.length){
+      ALL=saved.list.filter(c=>guardVerdict({title:c.name,group:c.group,logo:c.logo})!==2);
+      fillRegions();renderChannels();
+      if(saved.version===LIVE_CACHE_VERSION&&Date.now()-saved.at<LIVE_REFRESH_MS){LAST_LOADED_AT=saved.at;liveMsg("");LOADING=false;return}
+    }else liveMsg("Loading channels…");
+  }
   try{
     const rs=await Promise.allSettled(LIVE_URLS.map(u=>provCall("loadPlaylist",u,"")));
     const seen=new Set(),mineNames=new Set(),merged=[];let lastErr="";
@@ -153,7 +157,8 @@ async function loadChannels(){
     if(lastErr)for(const c of ALL)add(c,!!c.mine);
     if(!merged.length)throw new Error(lastErr||"no channels found");
     ALL=merged;
-    liveDb("readwrite",x=>x.put({version:LIVE_CACHE_VERSION,at:lastErr?0:Date.now(),list:merged},"all"));
+    LAST_LOADED_AT=lastErr?0:Date.now();
+    liveDb("readwrite",x=>x.put({version:LIVE_CACHE_VERSION,at:LAST_LOADED_AT,list:merged},"all"));
     liveMsg("");fillRegions();renderChannels();
   }catch(e){if(!ALL.length)liveMsg("Couldn't load channels: "+e.message+". Reopen this tab to retry.")}
   LOADING=false;

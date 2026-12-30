@@ -42,6 +42,9 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm
+import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -1455,6 +1458,38 @@ class PlayerActivity : AppCompatActivity() {
         return hdrEnabled || !tags.contains("HDR", ignoreCase = true)
     }
 
+    private fun hexToBase64Url(hex: String): String {
+        val clean = hex.replace("-", "").trim()
+        val bytes = ByteArray(clean.length / 2) { i ->
+            clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        }
+        return android.util.Base64.encodeToString(
+            bytes,
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP
+        )
+    }
+
+    private fun buildClearKeyJwk(spec: String): ByteArray? {
+        val trimmed = spec.trim()
+        if (trimmed.startsWith("{")) return trimmed.toByteArray(Charsets.UTF_8)
+        val keys = JSONArray()
+        for (entry in trimmed.split(',')) {
+            val parts = entry.split(':')
+            if (parts.size != 2) continue
+            val kid = parts[0].trim()
+            val key = parts[1].trim()
+            if (kid.isEmpty() || key.isEmpty()) continue
+            keys.put(
+                JSONObject()
+                    .put("kty", "oct")
+                    .put("kid", hexToBase64Url(kid))
+                    .put("k", hexToBase64Url(key))
+            )
+        }
+        if (keys.length() == 0) return null
+        return JSONObject().put("keys", keys).put("type", "temporary").toString().toByteArray(Charsets.UTF_8)
+    }
+
     private fun createExo(url: String): ExoPlayer {
         val h = headersFor(url)
         val http = DefaultHttpDataSource.Factory()
@@ -1470,9 +1505,23 @@ class PlayerActivity : AppCompatActivity() {
         val buffering = androidx.media3.exoplayer.DefaultLoadControl.Builder()
             .setBufferDurationsMs(20_000, 50_000, 1_000, 2_000)
             .build()
+        val mediaSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), extractors)
+        val sourceInfo = srcInfo[url]
+        val drmScheme = sourceInfo?.optString("drmScheme").orEmpty().lowercase()
+        val drmUrl = sourceInfo?.optString("drmLicenseUrl").orEmpty().trim()
+        if (drmScheme == "clearkey" && drmUrl.isNotEmpty() &&
+            !drmUrl.startsWith("http://", true) && !drmUrl.startsWith("https://", true)
+        ) {
+            buildClearKeyJwk(drmUrl)?.let { jwk ->
+                val drmMgr = DefaultDrmSessionManager.Builder()
+                    .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                    .build(LocalMediaDrmCallback(jwk))
+                mediaSourceFactory.setDrmSessionManagerProvider { drmMgr }
+            }
+        }
         return ExoPlayer.Builder(this, buildRenderersFactory())
             .setLoadControl(buffering)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), extractors))
+            .setMediaSourceFactory(mediaSourceFactory)
             .build()
     }
 
@@ -1655,7 +1704,8 @@ class PlayerActivity : AppCompatActivity() {
         })
 
         val b = MediaItem.Builder().setUri(url)
-        if (hasDrm) {
+        val isRemoteLicense = drmUrl.startsWith("http://", true) || drmUrl.startsWith("https://", true)
+        if (hasDrm && isRemoteLicense) {
             val schemeUuid = when (drmScheme) {
                 "widevine" -> C.WIDEVINE_UUID
                 "playready" -> C.PLAYREADY_UUID

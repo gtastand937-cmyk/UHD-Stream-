@@ -72,6 +72,25 @@ object PlaylistParser {
                         "http-origin" -> headers["Origin"] = value
                     }
                 }
+                line.startsWith("#EXTHTTP:", true) -> {
+                    val rawJson = line.substringAfter(':').trim()
+                    try {
+                        val obj = org.json.JSONObject(rawJson)
+                        obj.keys().forEach { k ->
+                            val v = obj.optString(k, "").trim()
+                            if (k.isNotBlank() && v.isNotEmpty()) {
+                                val hk = when (k.lowercase()) {
+                                    "cookie" -> "Cookie"
+                                    "user-agent" -> "User-Agent"
+                                    "referer", "referrer" -> "Referer"
+                                    "origin" -> "Origin"
+                                    else -> k
+                                }
+                                headers[hk] = v
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
                 line.startsWith("#KODIPROP:", true) -> {
                     val prop = line.substringAfter(':').trim()
                     val key = prop.substringBefore('=', "").trim().lowercase()
