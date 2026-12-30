@@ -86,18 +86,23 @@ const LIVE_URL="https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m
 // Live TV combines two public lists: Free-TV and iptv-org (grouped by country; the adult list is never used).
 // MY_URL is first, so its channels replace same-named ones from the public lists.
 const LIVE_URLS=[MY_URL,LIVE_URL,"https://iptv-org.github.io/iptv/index.country.m3u"];
-const LIVE_CACHE_VERSION=4;
+const LIVE_CACHE_VERSION=5;
 const LIVE_REFRESH_MS=4*60e3;
 // Channels added by hand (always listed first, under the region in "group").
 const EXTRA_CHANNELS=[
   {name:"Sony MAX",group:"India",logo:"https://commons.wikimedia.org/wiki/Special:FilePath/SONY_MAX_Logo_2022.png",type:"m3u8",headers:{},url:"https://drk6xq0vhn.gpcdn.net/hls/set_max_m4fb8dz2wp6kr9s_720/index.m3u8"}
 ];
-const CATS=["Favourites","All","News","Sports","Entertainment","Movies","Other"];
+const CATS=["Favourites","All","News","Sports","Movies","Entertainment","Kids","Music","Documentary","Religious","Regional","Other"];
 // The list is grouped by country only, so categories are guessed from channel names.
-const CAT_RX=[["Sports",/sport|cricket|football|futbol|golf|racing/i],
-  ["News",/news|ndtv|aaj ?tak|abp|republic|india today|india tv|times now|wion|sansad|24\b|cnn|bbc world|al ?jazeera|france ?24|dw\b/i],
-  ["Movies",/movie|cinema|cine|film/i],
-  ["Entertainment",/entertain|music|comedy|drama|kids|national|bharati|series|life/i]];
+const CAT_RX=[["Sports",/sport|cricket|football|futbol|golf|racing|tennis|league|espn|star sports/i],
+  ["News",/news|ndtv|aaj ?tak|abp|republic|india today|india tv|times now|wion|sansad|24\\b|cnn|bbc world|al ?jazeera|france ?24|dw\\b/i],
+  ["Movies",/movie|cinema|cine|film|hbo|sony max|star gold|colors cineplex/i],
+  ["Kids",/kids|cartoon|nick(elodeon)?|pogo|disney junior|baby tv|hungama/i],
+  ["Music",/music|mtv|vh1|9xm|b4u music|zoom tv|mastiii/i],
+  ["Documentary",/documentary|discovery|nat(ional)? geo|history|animal planet|travel|science/i],
+  ["Religious",/religious|devotional|bhakti|spiritual|temple|church|islam|quran|sanskar|aastha/i],
+  ["Entertainment",/entertain|comedy|drama|series|life|colors|zee|sony|star plus|sun tv/i],
+  ["Regional",/regional|marathi|bengali|punjabi|gujarati|odia|assamese|kannada|malayalam|tamil|telugu/i]];
 const catOf=n=>(CAT_RX.find(x=>x[1].test(n))||["Other"])[0];
 // ---- Favourite channels (stored on the device; one list across all regions) ----
 const FAVS=new Set(loadJson("liveFavs",[])||[]);
@@ -117,7 +122,7 @@ function fillRegions(){
 }
 $("#liveRegion").onchange=e=>{REGION=e.target.value;saveJson("liveRegion",REGION);SHOW_MAX=200;renderChannels()};
 
-// Saved channel list, so Live TV opens at once; refreshed quietly after 5 minutes.
+// Saved channel list, so Live TV opens immediately; refresh and validate availability every 4 minutes.
 const liveDb=(mode,fn)=>new Promise(res=>{try{const o=indexedDB.open("uhdLive",1);
   o.onupgradeneeded=()=>o.result.createObjectStore("k");o.onerror=()=>res(null);
   o.onsuccess=()=>{const t=o.result.transaction("k",mode),r=fn(t.objectStore("k"));
@@ -126,22 +131,26 @@ async function loadChannels(){
   if(LOADING)return;
   if(ALL.length&&Date.now()-LAST_LOADED_AT<LIVE_REFRESH_MS)return;
   LOADING=true;
+  let savedList=[];
   if(!ALL.length){
     const saved=await liveDb("readonly",x=>x.get("all"));
-    if(saved&&saved.list&&saved.list.length){
-      ALL=saved.list.filter(c=>guardVerdict({title:c.name,group:c.group,logo:c.logo})!==2);
-      fillRegions();renderChannels();
-      if(saved.version===LIVE_CACHE_VERSION&&Date.now()-saved.at<LIVE_REFRESH_MS){LAST_LOADED_AT=saved.at;liveMsg("");LOADING=false;return}
-    }else liveMsg("Loading channels…");
+    if(saved&&Array.isArray(saved.list)&&saved.list.length){
+      savedList=saved.list.filter(c=>c&&c.url&&channelAllowed(c));
+      // Only version-5 entries are known to have passed availability checks.
+      // Never briefly expose an older, unverified cache in search/favourites.
+      if(saved.version===LIVE_CACHE_VERSION&&Date.now()-saved.at<LIVE_REFRESH_MS){
+        ALL=savedList;LAST_LOADED_AT=saved.at;fillRegions();renderChannels();liveMsg("");LOADING=false;return;
+      }
+    }
+    liveMsg("Loading and checking channel availability…");
   }
   try{
     const rs=await Promise.allSettled(LIVE_URLS.map(u=>provCall("loadPlaylist",u,"")));
     const seen=new Set(),mineNames=new Set(),merged=[];let lastErr="";
-    const urlKey=c=>String(c.url||""),nameKey=c=>(c.group||"")+"|"+nrm(c.name);
+    const urlKey=c=>String(c.url||"").trim().toLowerCase(),nameKey=c=>(c.group||"")+"|"+nrm(c.name);
     const add=(c,mine)=>{
-      // restricted channels never enter the list, so they cannot show up in any region or search
-      if(guardVerdict({title:c.name,group:c.group,logo:c.logo})===2)return;
-      const k1=urlKey(c).toLowerCase(),k2=nameKey(c);
+      if(!c||!c.name||!c.url||!channelAllowed(c))return;
+      const k1=urlKey(c),k2=nameKey(c);
       if(seen.has(k1))return;
       if(!mine&&(seen.has(k2)||mineNames.has(nrm(c.name))))return;
       seen.add(k1);seen.add(k2);
@@ -153,14 +162,37 @@ async function loadChannels(){
       for(const c of x.value.channels||[])add(c,i===0);
     });
     for(const c of EXTRA_CHANNELS)add(c,false);
-    // a list failed: keep what was saved before, so channels don't disappear
-    if(lastErr)for(const c of ALL)add(c,!!c.mine);
+    // If a playlist endpoint is temporarily down, recheck the last known channels;
+    // never blindly append cached channels to the visible list.
+    if(lastErr)for(const c of savedList.length?savedList:ALL)add(c,!!c.mine);
     if(!merged.length)throw new Error(lastErr||"no channels found");
-    ALL=merged;
+    liveMsg("Checking channel availability…");
+    const checked=await provCall("checkLiveChannels",JSON.stringify(merged));
+    if(!checked||!checked.ok)throw new Error(checked&&checked.error||"Channel availability check failed");
+    const working=(Array.isArray(checked.channels)?checked.channels:[]).filter(c=>c&&c.url&&channelAllowed(c));
+    ALL=working;
     LAST_LOADED_AT=lastErr?0:Date.now();
-    liveDb("readwrite",x=>x.put({version:LIVE_CACHE_VERSION,at:LAST_LOADED_AT,list:merged},"all"));
-    liveMsg("");fillRegions();renderChannels();
-  }catch(e){if(!ALL.length)liveMsg("Couldn't load channels: "+e.message+". Reopen this tab to retry.")}
+    // Persist only verified channels. This ensures search, categories and the
+    // favourites picker can never load an unverified channel from IndexedDB.
+    await liveDb("readwrite",x=>x.put({version:LIVE_CACHE_VERSION,at:Date.now(),list:working},"all"));
+    if(!working.length)liveMsg("No working channels are available right now.");
+    else liveMsg("");
+    fillRegions();renderChannels();
+  }catch(e){
+    // If playlist fetching fails, recheck the previous list before showing it.
+    // A stale channel must not survive merely because its playlist source is down.
+    const fallback=ALL.length?ALL:savedList;
+    if(fallback.length){
+      try{
+        const checked=await provCall("checkLiveChannels",JSON.stringify(fallback));
+        ALL=checked&&checked.ok&&Array.isArray(checked.channels)?checked.channels.filter(channelAllowed):[];
+        LAST_LOADED_AT=0;
+        await liveDb("readwrite",x=>x.put({version:LIVE_CACHE_VERSION,at:Date.now(),list:ALL},"all"));
+      }catch(_){ALL=[]}
+    }else ALL=[];
+    fillRegions();renderChannels();
+    liveMsg(ALL.length?"Some channel sources could not refresh; showing channels that passed the availability check.":"Couldn't verify channels: "+e.message);
+  }
   LOADING=false;
 }
 function openLive(){fillRegions();renderChannels();loadChannels()}
@@ -168,9 +200,10 @@ function renderChannels(){
   $("#catTabs").innerHTML=CATS.map(c=>`<button class="sn${c===CAT?" on":""}" data-cat="${c}">${c==="Favourites"?"★ Favourites":c}</button>`).join("");
   $("#liveFilters").hidden=!ALL.length;
   const q=$("#chQ").value.trim().toLowerCase(),isFav=CAT==="Favourites";
+  const matchesQuery=c=>!q||(c.name+" "+(c.group||"")+" "+catOf(c.name+" "+(c.group||""))).toLowerCase().includes(q);
   CHANNELS=isFav
-    ?ALL.filter(c=>FAVS.has(favKey(c))&&c.name.toLowerCase().includes(q)&&channelAllowed(c))
-    :ALL.filter(c=>(c.mine||c.group===REGION)&&(CAT==="All"||catOf(c.mine?c.name+" "+c.group:c.name)===CAT)&&c.name.toLowerCase().includes(q)&&channelAllowed(c));
+    ?ALL.filter(c=>FAVS.has(favKey(c))&&matchesQuery(c)&&channelAllowed(c))
+    :ALL.filter(c=>(c.mine||c.group===REGION)&&(CAT==="All"||catOf(c.name+" "+(c.group||""))===CAT)&&matchesQuery(c)&&channelAllowed(c));
   const fb=$("#favBar");
   fb.hidden=!isFav;
   if(isFav)fb.innerHTML=`<button class="set-save" id="favEdit">${FAVS.size?"Edit favourites ("+FAVS.size+")":"Choose favourite channels"}</button>`;
@@ -217,7 +250,7 @@ function fillFavRegions(){
 }
 function renderFav(){
   const q=$("#favQ").value.trim().toLowerCase(),r=$("#favReg").value;
-  const rows=ALL.filter(c=>(r==="__all"||c.group===r)&&c.name.toLowerCase().includes(q)&&channelAllowed(c));
+  const rows=ALL.filter(c=>(r==="__all"||c.group===r)&&((c.name+" "+(c.group||"")+" "+catOf(c.name+" "+(c.group||""))).toLowerCase().includes(q))&&channelAllowed(c));
   $("#favList").innerHTML=rows.slice(0,favMax).map(c=>{
     const k=favKey(c),on=FAVS.has(k);
     return `<button class="fvrow${on?" on":""}" data-k="${esc(k)}" aria-pressed="${on}">${/^https?:/i.test(c.logo)?`<img loading="lazy" src="${esc(c.logo)}" alt="" onerror="this.remove()">`:""}<span>${esc(c.name)}<small>${esc(c.group||"")}</small></span><i>${on?"★":"☆"}</i></button>`}).join("")||'<div class="msg">No channels found.</div>';

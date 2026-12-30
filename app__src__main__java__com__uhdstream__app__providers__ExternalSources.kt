@@ -40,6 +40,89 @@ object ExternalSources {
             .put("unsupportedSkipped", parsed.unsupportedSkipped).put("truncated", parsed.truncated)
     }
 
+
+    /**
+     * Validate playlist entries before displaying them. Uses short range requests and,
+     * for HLS, also checks the first media segment so stale playlist URLs are filtered.
+     * Runs on the caller's worker thread; probes are bounded by a small fixed pool.
+     */
+    fun checkLiveChannels(raw: String): String = guarded {
+        val input = JSONArray(raw)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(24)
+        try {
+            val tasks = (0 until input.length()).map { index ->
+                val item = input.optJSONObject(index) ?: JSONObject()
+                java.util.concurrent.Callable { if (isLiveChannelAvailable(item)) item else null }
+            }
+            // A single global deadline prevents a long playlist from making the UI
+            // wait once per channel. Timed-out probes are treated as unavailable.
+            val results = pool.invokeAll(tasks, 25, java.util.concurrent.TimeUnit.SECONDS)
+            val good = JSONArray()
+            results.forEach { future ->
+                if (!future.isCancelled) {
+                    try { future.get()?.let { good.put(it) } } catch (_: Exception) { }
+                }
+            }
+            JSONObject().put("ok", true).put("channels", good)
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    private fun isLiveChannelAvailable(item: JSONObject): Boolean {
+        val url = item.optString("url").trim()
+        if (!PlaylistParser.isHttp(url)) return false
+        val headers = item.optJSONObject("headers")
+        return try {
+            val c = openProbe(url, headers)
+            val code = c.responseCode
+            if (code !in 200..299) { c.disconnect(); return false }
+            val mime = c.contentType.orEmpty().lowercase()
+            val bytes = c.inputStream.use { stream ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(2048)
+                while (out.size() < 8192) {
+                    val n = stream.read(buffer, 0, minOf(buffer.size, 8192 - out.size()))
+                    if (n <= 0) break
+                    out.write(buffer, 0, n)
+                }
+                out.toByteArray()
+            }
+            c.disconnect()
+            if (bytes.isEmpty()) return false
+            val body = String(bytes, Charsets.UTF_8).removePrefix("\uFEFF").trimStart()
+            val hls = mime.contains("mpegurl") || body.startsWith("#EXTM3U")
+            if (!hls) return true
+            // A valid HLS manifest should contain at least one media/variant URI.
+            val line = body.lineSequence().map { it.trim() }
+                .firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return false
+            val segment = try { URL(URL(url), line).toString() } catch (_: Exception) { return false }
+            val sc = openProbe(segment, headers)
+            try { sc.responseCode in 200..299 } finally { sc.disconnect() }
+        } catch (_: Exception) { false }
+    }
+
+    private fun openProbe(url: String, headers: JSONObject?): HttpURLConnection {
+        var current = URL(url)
+        repeat(5) {
+            val c = current.openConnection() as HttpURLConnection
+            c.connectTimeout = 4500
+            c.readTimeout = 4500
+            c.instanceFollowRedirects = false
+            c.requestMethod = "GET"
+            c.setRequestProperty("Range", "bytes=0-8191")
+            c.setRequestProperty("User-Agent", USER_AGENT)
+            c.setRequestProperty("Accept", "*/*")
+            headers?.keys()?.forEach { key -> c.setRequestProperty(key, headers.optString(key)) }
+            val code = c.responseCode
+            if (code !in 300..399) return c
+            val next = c.getHeaderField("Location")
+            c.disconnect()
+            current = URL(current, next ?: return c)
+        }
+        throw IllegalStateException("Too many redirects")
+    }
+
     /** For stream links without a file extension: ask the server what kind of stream it is. */
     fun streamType(url: String, headersJson: String): String = guarded {
         val headers = JSONObject(headersJson.ifBlank { "{}" })

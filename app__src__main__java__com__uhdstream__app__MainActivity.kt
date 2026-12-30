@@ -526,6 +526,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun checkLiveChannels(id: Int, channelsJson: String) {
+            thread { provReply(id, com.uhdstream.app.providers.ExternalSources.checkLiveChannels(channelsJson)) }
+        }
+
+        @JavascriptInterface
         fun streamType(id: Int, url: String, headersJson: String) {
             thread { provReply(id, com.uhdstream.app.providers.ExternalSources.streamType(url, headersJson)) }
         }
