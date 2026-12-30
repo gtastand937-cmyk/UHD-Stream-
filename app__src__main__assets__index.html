@@ -2055,7 +2055,7 @@ const PROVS=[
   {id:"circleftp",pname:"CircleFTP (BDIX)",native:true},
   {id:"vedge",pname:"Vedge",native:true}
 ];
-const PROV_ERR={};const PROV_SERR={};
+const PROV_ERR={};const PROV_SERR={};const PROV_TITLE_ERR={};
 // ---- every working provider from the Vega manifest is registered as a stream/download source ----
 // Providers the manifest flags disabled:true do not work, so they are left out of the app completely.
 function syncVegaProvs(){
@@ -2141,7 +2141,7 @@ async function vegaCandidates(p,title,year,isTv){
 }
 
 const provLabel=k=>(PROVS.find(x=>x.id===k)||{}).pname||String(k);
-const provWhy=()=>{const e=[...Object.entries(PROV_ERR),...Object.entries(PROV_SERR)].filter(([,v])=>v).slice(-3);return e.length?" "+e.map(([k,v])=>provLabel(k)+": "+v).join(" · "):""};
+const provWhy=ctx=>{const title=ctx&&ctx.title||D.title,year=ctx&&ctx.year||D.year,key=String(title||"").trim().toLowerCase()+"|"+String(year||"").trim();const scoped=PROV_TITLE_ERR[key]||{};const e=Object.entries(scoped).filter(([,v])=>v).slice(-3);return e.length?" "+e.map(([k,v])=>provLabel(k)+": "+v).join(" · "):""};
 function provCall(method,...args){
   return new Promise((ok,no)=>{
     if(!(window.Android&&typeof Android[method]==="function"))return no(new Error("provider bridge unavailable (Android app only)"));
@@ -2224,11 +2224,14 @@ async function resolveProvidersStreaming(title,year,onChunk,onProvDone){
         isTv:!!x.isTv
       })).filter(x=>x.subjectId);
       }
-      PROV_ERR[p.id]=items.length?"":(rows.length?"results found but none had a usable id":"no match for \""+String(title||"")+"\" ("+(year||"?")+")");
+      const titleKey=String(title||"").trim().toLowerCase()+"|"+String(year||"").trim();
+      const titleErrors=PROV_TITLE_ERR[titleKey]||(PROV_TITLE_ERR[titleKey]={});
+      titleErrors[p.id]=items.length?"":(rows.length?"results found but none had a usable id":"no match for \""+String(title||"")+"\" ("+(year||"?")+")");
       if(items.length&&typeof onChunk==="function")onChunk(items);
       return items;
     }catch(e){
-      PROV_ERR[p.id]=String(e&&e.message||e).slice(0,700);
+      const titleKey=String(title||"").trim().toLowerCase()+"|"+String(year||"").trim();
+      (PROV_TITLE_ERR[titleKey]||(PROV_TITLE_ERR[titleKey]={}))[p.id]=String(e&&e.message||e).slice(0,700);
       return [];
     }finally{try{if(typeof onProvDone==="function")onProvDone(p.id)}catch(_){}}
   },provRank(p.id)));
@@ -3042,14 +3045,15 @@ function dlKindText(x){return x.kind==="hls"?"HLS playlist":x.kind==="dash"?"DAS
 const DL_PROVS=[];
 window.DLPROVIDER_OFF=window.DLPROVIDER_OFF||new Set();
 const dlEnabledProviders=()=>DL_PROVS.filter(p=>!window.DLPROVIDER_OFF.has(p.id));
-async function dlSearchAll(title,year,onChunk,opts){
+async function dlSearchAll(title,year,onChunk,opts,ctx){
   await Promise.allSettled(dlEnabledProviders().map(async p=>{
     try{
-      const found=await p.search(title,year,D.type==="series",opts||{});
-      const items=(found||[]).map(x=>({...x,provider:p.id,pname:p.pname}));
+      const found=await p.search(title,year,ctx?ctx.type==="series":D.type==="series",opts||{});
+      if(ctx&&DL_CTX!==ctx)return;
+      const items=(found||[]).map(x=>({...x,provider:p.id,pname:p.pname,searchTitle:String(title||""),searchYear:String(year||""),searchIsTv:!!(ctx?ctx.type==="series":D.type==="series")}));
       const have=new Set((D.dvers||[]).map(dlVKey)),added=items.filter(x=>!have.has(dlVKey(x)));
-      if(added.length){D.dvers=(D.dvers||[]).concat(added);if(typeof onChunk==="function")onChunk(added)}
-    }catch(e){DLN.diag(p.id,"search","search failed: "+String(e&&e.message||e).slice(0,120))}
+      if(added&&added.length){D.dvers=(D.dvers||[]).concat(added);if(typeof onChunk==="function")onChunk(added)}
+    }catch(e){if(!ctx||DL_CTX===ctx)DLN.diag(p.id,"search","search failed: "+String(e&&e.message||e).slice(0,120))}
   }));
 }
 // Providers added by link in downloading_providers.js (see that file for the format they must answer).
@@ -3085,7 +3089,7 @@ async function dlSearchAll(title,year,onChunk,opts){
         return langs.map(l=>({subjectId:id,detailPath:id,lang:l||"Original",langId:l,isTv:!!isTv}));
       },
       streams:async(ver,se,ep)=>{
-        const list=(await files(D.title,D.year,D.type==="series",se,ep)).filter(f=>langOfFile(f)===String(ver.langId||""));
+        const list=(await files(ver.searchTitle||D.title,ver.searchYear||D.year,ver.searchIsTv===undefined?D.type==="series":ver.searchIsTv,se,ep)).filter(f=>langOfFile(f)===String(ver.langId||""));
         const streams=list.map(f=>({url:String(f.url||f.link),format:/\.m3u8(\?|$)/i.test(String(f.url||f.link))?"HLS":"MP4",
           resolutions:String(f.quality||f.resolution||""),name:String(f.name||f.file||""),headers:f.headers||{},
           size:f.size,ext:f.ext||"",subtitles:Array.isArray(f.subtitles)?f.subtitles:[],langs:langOfFile(f)}));
@@ -3143,7 +3147,7 @@ function renderProviders(){
       $("#dlProvCount").innerHTML='<i class="dls-spin"></i>Checking…';
       return;
     }
-    const why=typeof provWhy==="function"?provWhy():"";
+    const why=typeof provWhy==="function"?provWhy(ctx):"";
     box.innerHTML=`<div class="dls-note err">No downloadable streams found for this title right now.${why?"<small>"+esc(why)+"</small>":""}<button id="dlRetrySearch">Search again</button></div>`;
     $("#dlProvCount").textContent="0 downloadable";return;
   }
@@ -3374,11 +3378,11 @@ async function dlResearch(){
   ctx.searching=true;ctx.lateSearching=true;ctx.vi=-1;ctx.si=-1;ctx.streams=[];ctx.subs=[];ctx.cache={};ctx.avail={};ctx.userPicked=false;
   D.dvers=[];dlRenderAll();
   try{
-    await dlSearchAll(D.title,D.year,()=>{
+    await dlSearchAll(ctx.title,ctx.year,()=>{
       if(DL_CTX!==ctx)return;
       ctx.verCount=(D.dvers||[]).length;
       dlProbeOthers(ctx);
-    },{se:ctx.se,ep:ctx.ep});
+    },{se:ctx.se,ep:ctx.ep},ctx);
   }catch(e){DLN.diag("search","search","provider search failed: "+String(e&&e.message||e).slice(0,120))}
   if(DL_CTX!==ctx)return;
   ctx.searching=false;ctx.lateSearching=false;ctx.verCount=(D.dvers||[]).length;
@@ -3401,17 +3405,17 @@ async function downloadEpisode(se,ep,posterImg){
   if(D.unreleased){uhdToast("Stream is not available to download.",true);return}
   D.dvers=[];
   const none=!dlEnabledProviders().length;
-  const ctx=DL_CTX={se,ep,posterImg,vi:-1,si:-1,sub:-1,scope:"ep",cache:{},avail:{},tok:0,streams:[],subs:[],notes:[],searching:!none,lateSearching:!none,noProviders:none,verCount:0,userPicked:false};
-  $("#dlTitle").textContent=D.title+(se?` · S${se} E${ep}`:"");
-  $("#dlSub2").textContent=[D.year,D.type==="series"?"TV show":"Movie"].filter(Boolean).join(" · ");
+  const ctx=DL_CTX={se,ep,posterImg,title:String(D.title||""),year:String(D.year||""),type:String(D.type||"movie"),vi:-1,si:-1,sub:-1,scope:"ep",cache:{},avail:{},tok:0,streams:[],subs:[],notes:[],searching:!none,lateSearching:!none,noProviders:none,verCount:0,userPicked:false};
+  $("#dlTitle").textContent=ctx.title+(se?` · S${se} E${ep}`:"");
+  $("#dlSub2").textContent=[ctx.year,ctx.type==="series"?"TV show":"Movie"].filter(Boolean).join(" · ");
   $("#dlScroll").scrollTop=0;$("#dlGo").textContent="Download";
   renderScope();dlOpen();dlRenderAll();
   if(none)return;   // no downloading providers yet: nothing to search
-  dlSearchAll(D.title,D.year,()=>{
+  dlSearchAll(ctx.title,ctx.year,()=>{
     if(DL_CTX!==ctx)return;
     ctx.verCount=(D.dvers||[]).length;
     dlProbeOthers(ctx);
-  },{se,ep}).then(()=>{
+  },{se,ep},ctx).then(()=>{
     if(DL_CTX!==ctx)return;
     ctx.searching=false;ctx.lateSearching=false;
     dlProbeOthers(ctx);renderProviders();
@@ -3448,8 +3452,8 @@ $("#dlGo").onclick=async()=>{
   };
 
   if(ctx.scope!=="season"){
-    const label=D.title+(ctx.se?` · S${ctx.se} E${ctx.ep}`:"");
-    start("dl_"+Date.now(),pick.url,label,D.title,subObj?subObj.url:"",subObj?(subObj.label||subObj.lang||"sub"):"",pick.h||0,pick.headers,pick.file);
+    const label=ctx.title+(ctx.se?` · S${ctx.se} E${ctx.ep}`:"");
+    start("dl_"+Date.now(),pick.url,label,ctx.title,subObj?subObj.url:"",subObj?(subObj.label||subObj.lang||"sub"):"",pick.h||0,pick.headers,pick.file);
     finish();return;
   }
 
@@ -3474,10 +3478,10 @@ $("#dlGo").onclick=async()=>{
         const match=pool.find(c=>(c.lang||c.label||"").toLowerCase()===subLangWant.toLowerCase());
         if(match){epSubUrl=match.url;epSubLang=match.label||match.lang||"sub"}
       }
-      const label=`${D.title} · S${ctx.se} E${eItem.episode}`,id="dl_"+Date.now()+"_"+eItem.episode,cExt=chosen.ext||"mp4";
+      const label=`${ctx.title} · S${ctx.se} E${eItem.episode}`,id="dl_"+Date.now()+"_"+eItem.episode,cExt=chosen.ext||"mp4";
       if(typeof Android.startDownload2==="function")
-        Android.startDownload2(id,chosen.url,label,D.title,cExt,cfg.base,epSubUrl,epSubLang,ctx.posterImg||"",chosen.h||0,chosen.audio.join(", ")||dubName,JSON.stringify(chosen.headers||{}),provName,chosen.file||"");
-      else Android.startDownload(id,chosen.url,label,D.title,cExt,cfg.base,epSubUrl,epSubLang,ctx.posterImg||"",chosen.h||0,chosen.audio.join(", ")||dubName,JSON.stringify(chosen.headers||{}));
+        Android.startDownload2(id,chosen.url,label,ctx.title,cExt,cfg.base,epSubUrl,epSubLang,ctx.posterImg||"",chosen.h||0,chosen.audio.join(", ")||dubName,JSON.stringify(chosen.headers||{}),provName,chosen.file||"");
+      else Android.startDownload(id,chosen.url,label,ctx.title,cExt,cfg.base,epSubUrl,epSubLang,ctx.posterImg||"",chosen.h||0,chosen.audio.join(", ")||dubName,JSON.stringify(chosen.headers||{}));
       queued++;
     }catch(e){failed.push("E"+eItem.episode);DLN.diag(DLN.idOf(ver),"season","episode "+eItem.episode+" failed: "+String(e&&e.message||e).slice(0,100))}
   }
@@ -3651,7 +3655,7 @@ const downloadEpisodeProviders = downloadEpisode;
   }
   window.downloadEpisode=function(se,ep,posterImg){
     if(D.unreleased){uhdToast("Stream is not available to download.",true);return}
-    active={se:se||0,ep:ep||0,posterImg:posterImg||"",rawTitle:D.title,title:D.title+(se?` · S${se} E${ep}`:"")};
+    active={se:se||0,ep:ep||0,posterImg:posterImg||"",rawTitle:String(D.title||""),title:String(D.title||"")+(se?` · S${se} E${ep}`:"")};
     showTopLevel();
   };
   function renderWebsiteProviderSettings(){
