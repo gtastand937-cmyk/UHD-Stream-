@@ -2,6 +2,9 @@ package com.uhdstream.app.providers
 
 import android.content.Context
 import android.util.Log
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import org.json.JSONArray
 import org.json.JSONObject
 import com.uhdstream.app.providers.bdix.CircleFtpProvider
@@ -117,6 +120,7 @@ object ProviderHub {
     const val CASTLE = "castle"
     const val CIRCLEFTP = "circleftp"
     const val DRAMACHI = "dramachi"
+    const val VEDGE = "vedge"
 
     private fun hitJson(h: Hit, fallbackId: String = "", fallbackPath: String = "") =
         cand(h.id, h.title, h.year, h.isTv, h.poster, listOf(lang("", h.lang.ifBlank { "Original" })))
@@ -153,6 +157,7 @@ object ProviderHub {
             }
             CIRCLEFTP -> itemsJson(CircleFtpProvider.search(mainTitle(title)).filter(matches(title, year, isTv)).take(6).map { hitJson(it) })
             DRAMACHI -> itemsJson(DramachiProvider.search(mainTitle(title)).filter(matches(title, year, isTv)).take(6).map { hitJson(it) })
+            VEDGE -> itemsJson(vedgeSearch(title, year, isTv))
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
     }
@@ -197,8 +202,68 @@ object ProviderHub {
             }
             CIRCLEFTP -> streamsJson(CircleFtpProvider.streams(subjectId, isTv == 1, season, episode))
             DRAMACHI -> streamsJson(DramachiProvider.streams(subjectId, season, episode))
+            VEDGE -> vedgeStreams(subjectId, isTv, season, episode)
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
+    }
+
+    /**
+     * Vedge uses IMDb IDs rather than its own catalogue IDs. Resolve the title through
+     * Cinemeta, then pass the resulting IMDb ID through the existing provider bridge.
+     */
+    private fun vedgeSearch(title: String, year: String, isTv: Int): List<JSONObject> {
+        val kinds = when (isTv) {
+            1 -> listOf("series")
+            0 -> listOf("movie")
+            else -> listOf("movie", "series")
+        }
+        val out = mutableListOf<JSONObject>()
+        for (kind in kinds) {
+            val q = URLEncoder.encode(title.trim(), "UTF-8")
+            val url = "https://v3-cinemeta.strem.io/catalog/$kind/top/search=$q.json"
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 10000
+                setRequestProperty("User-Agent", "UHD-Stream/1.0")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val code = conn.responseCode
+                if (code !in 200..299) continue
+                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val root = JSONObject(body)
+                val items = root.optJSONArray("metas")
+                    ?: root.optJSONObject("metas")?.optJSONArray("meta")
+                    ?: continue
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val imdb = item.optString("imdb_id").ifBlank { item.optString("id") }
+                    if (!imdb.matches(Regex("tt\\d{5,12}"))) continue
+                    val name = item.optString("name").ifBlank { title }
+                    val release = item.optString("releaseInfo").ifBlank { item.optString("year") }
+                    if (!titleMatches(title, name) || !yearOk(year, release)) continue
+                    out += cand(imdb, name, release, kind == "series", item.optString("poster"), listOf(lang("", "Original")))
+                        .put("detailPath", "")
+                    if (out.size >= 5) break
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+        return out.distinctBy { it.optString("id") }.take(5)
+    }
+
+    private fun vedgeStreams(imdbId: String, isTv: Int, season: Int, episode: Int): String {
+        require(imdbId.matches(Regex("tt\\d{5,12}"))) { "Vedge requires a valid IMDb ID" }
+        val url = if (isTv == 1) {
+            require(season > 0 && episode > 0) { "Select a season and episode for Vedge" }
+            "https://vedge.cursed.st/tv/$imdbId/$season/$episode/master.m3u8"
+        } else {
+            "https://vedge.cursed.st/movie/$imdbId/master.m3u8"
+        }
+        val stream = streamJson(url, "HLS", "", "Vedge", JSONObject(), "Original", "")
+        return JSONObject().put("ok", true).put("streams", JSONArray().put(stream)).put("subs", JSONArray()).toString()
     }
 
     private fun digits(q: String): Int = q.filter { it.isDigit() }.toIntOrNull() ?: 0
