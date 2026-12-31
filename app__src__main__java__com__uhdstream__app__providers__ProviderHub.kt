@@ -121,6 +121,7 @@ object ProviderHub {
     const val CIRCLEFTP = "circleftp"
     const val DRAMACHI = "dramachi"
     const val VEDGE = "vedge"
+    const val PIKASHOW = "pikashow"
 
     private fun hitJson(h: Hit, fallbackId: String = "", fallbackPath: String = "") =
         cand(h.id, h.title, h.year, h.isTv, h.poster, listOf(lang("", h.lang.ifBlank { "Original" })))
@@ -158,6 +159,10 @@ object ProviderHub {
             CIRCLEFTP -> itemsJson(CircleFtpProvider.search(mainTitle(title)).filter(matches(title, year, isTv)).take(6).map { hitJson(it) })
             DRAMACHI -> itemsJson(DramachiProvider.search(mainTitle(title)).filter(matches(title, year, isTv)).take(6).map { hitJson(it) })
             VEDGE -> itemsJson(vedgeSearch(title, year, isTv))
+            PIKASHOW -> itemsJson(PikaShowProvider.search(title, year, isTv).map { h ->
+                cand(h.id, h.title, h.year, h.isTv, h.poster, listOf(lang("", "Original")))
+                    .put("detailPath", h.detailPath)
+            })
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
     }
@@ -203,6 +208,7 @@ object ProviderHub {
             CIRCLEFTP -> streamsJson(CircleFtpProvider.streams(subjectId, isTv == 1, season, episode))
             DRAMACHI -> streamsJson(DramachiProvider.streams(subjectId, season, episode))
             VEDGE -> vedgeStreams(subjectId, isTv, season, episode)
+            PIKASHOW -> streamsJson(PikaShowProvider.streams(resourceId))
             else -> throw IllegalArgumentException("unknown provider $provider")
         }
     }
