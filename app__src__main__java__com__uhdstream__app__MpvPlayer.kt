@@ -323,6 +323,12 @@ class MpvPlayer(
         }
     }
 
+    /** Saves the incoming stream as it is (no re-encoding). null stops; done runs once mpv has applied it. */
+    fun record(path: String?, done: () -> Unit = {}) = io {
+        it.setPropertyString("stream-record", path ?: "")
+        done()
+    }
+
     /** Dolby Vision profile 5 needs software decoding in mpv to get correct colours. */
     fun useSoftwareDecoding() {
         videoOutput = "gpu-next" // only gpu-next corrects Dolby Vision colours
@@ -441,6 +447,7 @@ class MpvPlayer(
         io {
             it.removeObserver(observer)
             it.removeLogObserver(logs)
+            it.setPropertyString("stream-record", "") // the core is shared: never carry it over
             it.command(arrayOf("stop"))
         }
         if (holder != null) detach()

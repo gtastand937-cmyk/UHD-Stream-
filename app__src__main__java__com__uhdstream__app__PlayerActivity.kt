@@ -134,6 +134,71 @@ class PlayerActivity : AppCompatActivity() {
     }
     private var autoNextJob: Runnable? = null
 
+    private var recFile: java.io.File? = null
+    private var recPending = false   // waiting for mpv to start playing
+    private var recBtn: Button? = null
+
+    private fun hasDrmSource() = srcInfo[sources[si].first]?.let {
+        it.optString("drmScheme").isNotBlank() && it.optString("drmLicenseUrl").isNotBlank()
+    } == true
+
+    private fun toast(msg: String) = Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show()
+
+    private fun toggleRecording() {
+        if (recFile != null || recPending) { recPending = false; stopRecording(); recBtn?.text = "Record"; return }
+        if (hasDrmSource()) { toast("Protected streams can't be recorded"); return }
+        recPending = true
+        recBtn?.text = "Stop Rec"
+        val p = player
+        if (p is MpvPlayer) { if (p.isPlaying) startRecording() }
+        else { forceMpv = true; load(p?.currentPosition ?: 0L) }   // only mpv can record
+    }
+
+    private fun startRecording() {
+        val mp = player as? MpvPlayer ?: return
+        val dir = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: filesDir
+        val title = baseTitle.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(60)
+        val file = java.io.File(dir, "${title}_${System.currentTimeMillis()}.mkv")
+        recPending = false
+        recFile = file
+        mp.record(file.absolutePath)
+        toast("Recording started")
+        playerView.postDelayed({
+            if (recFile == file && file.length() == 0L) { stopRecording(); toast("This stream couldn't be recorded") }
+        }, 10_000L)
+    }
+
+    private fun stopRecording() {
+        val file = recFile ?: return
+        recFile = null
+        recBtn?.text = "Record"
+        val app = applicationContext
+        (player as? MpvPlayer)?.record(null) { thread { publishRecording(app, file) } }
+    }
+
+    // Move the finished file to the public Movies folder (Android 10+) so other apps can open it
+    private fun publishRecording(app: android.content.Context, file: java.io.File) {
+        if (file.length() == 0L) { file.delete(); return }
+        var msg = "Saved: ${file.absolutePath}"
+        if (Build.VERSION.SDK_INT >= 29) {
+            var uri: Uri? = null
+            try {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "video/x-matroska")
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Movies/UHD Stream")
+                }
+                uri = app.contentResolver.insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                app.contentResolver.openOutputStream(uri!!)!!.use { out -> file.inputStream().use { it.copyTo(out, 1 shl 20) } }
+                file.delete()
+                msg = "Saved in Movies/UHD Stream"
+            } catch (_: Exception) {
+                uri?.let { app.contentResolver.delete(it, null, null) }   // keep the original file
+            }
+        }
+        android.os.Handler(app.mainLooper).post { Toast.makeText(app, msg, Toast.LENGTH_LONG).show() }
+    }
+
     private fun cancelAutoNext(): Boolean {
         val job = autoNextJob ?: return false
         playerView.removeCallbacks(job)
@@ -797,6 +862,8 @@ class PlayerActivity : AppCompatActivity() {
             rewBtn.visibility = View.GONE
             fwdBtn.visibility = View.GONE
         }
+        recBtn = barBtn("Record") { toggleRecording() }
+        actionBar.addView(recBtn)
         actionBar.addView(barBtn("PiP") { enterPip() })
         setContentView(root)
         if (tvMode) playerView.requestFocus()
@@ -1546,6 +1613,9 @@ class PlayerActivity : AppCompatActivity() {
     private fun load(pos: Long, dolbyVisionFile: Boolean = false) {
         if (isLive) showLoading("Loading")
         cancelAutoNext()
+        stopRecording()   // a reload ends the current file
+        if (recPending && hasDrmSource()) { recPending = false; recBtn?.text = "Record" }
+        if (recPending) forceMpv = true
         val token = ++loadToken
         val (url, type, _) = sources[si]
         val sourceInfo = srcInfo[url]
@@ -1688,6 +1758,7 @@ class PlayerActivity : AppCompatActivity() {
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED && player === p && !switchingDub) {
+                    stopRecording()
                     getSharedPreferences("resume", MODE_PRIVATE).edit().remove(resumeKey()).apply()
                     scheduleAutoNext()
                 }
@@ -1699,6 +1770,7 @@ class PlayerActivity : AppCompatActivity() {
                     info.visibility = View.GONE
                     hideLoading()
                     pendingRevert = null   // the stream we switched to plays fine
+                    if (recPending && player === p) startRecording()
                 }
             }
         })
@@ -1768,11 +1840,13 @@ class PlayerActivity : AppCompatActivity() {
         super.onStop()
         cancelAutoNext()
         saveResume()
+        stopRecording()
         player?.pause()
     }
 
     override fun onDestroy() {
         uiHandler.removeCallbacks(tick)
+        stopRecording()
         player?.release()
         player = null
         if (current === this) current = null
